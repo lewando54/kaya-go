@@ -37,6 +37,31 @@ export interface Coord {
   y: number;
 }
 
+export type BoardAnnotationKind =
+  | 'liberty'
+  | 'atari'
+  | 'target'
+  | 'forbidden'
+  | 'eye'
+  | 'territory_black'
+  | 'territory_white'
+  | 'label';
+
+export interface BoardAnnotation {
+  x: number;
+  y: number;
+  kind: BoardAnnotationKind;
+  label?: string;
+}
+
+export interface BoardConnection {
+  from: Coord;
+  to: Coord;
+  kind: 'connected' | 'cut';
+}
+
+export type DynamicOverlayTarget = 'none' | 'black' | 'white' | 'both';
+
 export interface MoveRecord {
   x: number;
   y: number;

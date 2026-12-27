@@ -58,6 +58,12 @@ export const boardPalette = {
   territoryBlack: 'rgba(27, 29, 32, 0.52)',
   territoryWhite: 'rgba(244, 241, 234, 0.68)',
   deadMarker: '#B83B2A',
+  libertyMarker: '#2E6F4E',
+  atariMarker: '#C93424',
+  chainBridge: '#2E6F4E',
+  eyeMarker: '#2E6F4E',
+  targetFill: 'rgba(184, 59, 42, 0.14)',
+  forbiddenFill: 'rgba(184, 59, 42, 0.12)',
   ghostBlack: 'rgba(27, 29, 32, 0.42)',
   ghostWhite: 'rgba(244, 241, 234, 0.56)',
 } as const;

@@ -177,15 +177,18 @@ export default function LearnScreen() {
                   <Text style={styles.cardSub} numberOfLines={2}>
                     {pickLocalized(lesson.summary, locale)}
                   </Text>
-                  {done ? (
-                    <View style={styles.donePillRow}>
+                  <View style={styles.lessonMetaRow}>
+                    <Text style={styles.lessonStepCount}>
+                      {t('learn.stepsCount', { count: lesson.steps.length })}
+                    </Text>
+                    {done ? (
                       <View style={styles.savedPill}>
                         <Text style={styles.savedTag}>
                           {t('learn.lessonDone')}
                         </Text>
                       </View>
-                    </View>
-                  ) : null}
+                    ) : null}
+                  </View>
                 </View>
 
                 <ChevronRightIcon size={18} color={theme.colors.textMuted} />
@@ -374,9 +377,17 @@ const styles = StyleSheet.create((theme) => ({
     flex: 1,
     gap: 2,
   },
-  donePillRow: {
+  lessonMetaRow: {
     flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.xs,
     marginTop: 4,
+  },
+  lessonStepCount: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: theme.colors.textMuted,
+    fontVariant: ['tabular-nums'],
   },
   starterTsumegoCard: {
     flexDirection: 'row',

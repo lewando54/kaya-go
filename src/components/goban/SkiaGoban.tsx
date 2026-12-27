@@ -22,7 +22,13 @@ import {
   getStarPoints,
   toPrettyCoord,
 } from '@/domain/go-engine/GoEngineAdapter';
-import type { BoardSnapshot, Coord, StoneColor } from '@/domain/go-engine/types';
+import type {
+  BoardAnnotation,
+  BoardConnection,
+  BoardSnapshot,
+  Coord,
+  StoneColor,
+} from '@/domain/go-engine/types';
 import { boardPalette } from '@/theme/tokens';
 
 export interface SkiaGobanProps {
@@ -39,6 +45,10 @@ export interface SkiaGobanProps {
   interactive?: boolean;
   /** Optional highlights (e.g. hints in Go basics course) */
   highlightCoords?: ReadonlyArray<Coord>;
+  /** Pedagogical markers (liberties, Atari badges, eyes, forbidden points, labels) */
+  annotations?: ReadonlyArray<BoardAnnotation>;
+  /** Visual chain bridges and diagonal cut indicators */
+  connections?: ReadonlyArray<BoardConnection>;
   /** Color of ghost preview stone (defaults to snapshot.turn) */
   previewColor?: StoneColor;
   maxWidth?: number;
@@ -56,6 +66,8 @@ export function SkiaGoban({
   hapticsEnabled = true,
   interactive = true,
   highlightCoords = [],
+  annotations = [],
+  connections = [],
   previewColor,
   maxWidth,
 }: SkiaGobanProps) {
@@ -315,6 +327,11 @@ export function SkiaGoban({
     return list;
   }, [snapshot.height, snapshot.phase, snapshot.territoryMask, snapshot.width]);
 
+  const labelAnnotations = useMemo(
+    () => annotations.filter((a) => a.kind === 'label' && Boolean(a.label)),
+    [annotations],
+  );
+
   return (
     <View style={styles.outerFrame}>
       {activePreview ? (
@@ -403,6 +420,61 @@ export function SkiaGoban({
                 />
               ))}
 
+              {/* Connected chain bridges & diagonal cut indicators (drawn under stones) */}
+              {connections.map((conn, idx) => {
+                const x1 = padding + conn.from.x * step;
+                const y1 = padding + conn.from.y * step;
+                const x2 = padding + conn.to.x * step;
+                const y2 = padding + conn.to.y * step;
+                if (conn.kind === 'connected') {
+                  return (
+                    <Line
+                      key={`conn-${idx}`}
+                      p1={vec(x1, y1)}
+                      p2={vec(x2, y2)}
+                      color={boardPalette.chainBridge}
+                      strokeWidth={Math.max(5, step * 0.24)}
+                      strokeCap="round"
+                      opacity={0.78}
+                    />
+                  );
+                }
+                // Dashed diagonal cut indicator with perpendicular slash at midpoint
+                const mx = (x1 + x2) / 2;
+                const my = (y1 + y2) / 2;
+                const dx = x2 - x1;
+                const dy = y2 - y1;
+                const len = Math.hypot(dx, dy) || 1;
+                const ux = dx / len;
+                const uy = dy / len;
+                const slashHalf = step * 0.22;
+                return (
+                  <Group key={`cut-${idx}`} opacity={0.88}>
+                    <Line
+                      p1={vec(x1 + ux * stoneRadius * 0.9, y1 + uy * stoneRadius * 0.9)}
+                      p2={vec(mx - ux * step * 0.08, my - uy * step * 0.08)}
+                      color={boardPalette.atariMarker}
+                      strokeWidth={2}
+                      strokeCap="round"
+                    />
+                    <Line
+                      p1={vec(mx + ux * step * 0.08, my + uy * step * 0.08)}
+                      p2={vec(x2 - ux * stoneRadius * 0.9, y2 - uy * stoneRadius * 0.9)}
+                      color={boardPalette.atariMarker}
+                      strokeWidth={2}
+                      strokeCap="round"
+                    />
+                    <Line
+                      p1={vec(mx - uy * slashHalf, my + ux * slashHalf)}
+                      p2={vec(mx + uy * slashHalf, my - ux * slashHalf)}
+                      color={boardPalette.atariMarker}
+                      strokeWidth={2.4}
+                      strokeCap="round"
+                    />
+                  </Group>
+                );
+              })}
+
               {/* Optional tutorial highlight rings */}
               {highlightCoords.map((pt) => (
                 <Circle
@@ -415,6 +487,138 @@ export function SkiaGoban({
                   strokeWidth={2}
                 />
               ))}
+
+              {/* Intersection-level annotations drawn under stones (territory, eyes, liberties, targets, forbidden) */}
+              {annotations.map((ann, idx) => {
+                const cx = padding + ann.x * step;
+                const cy = padding + ann.y * step;
+                if (ann.kind === 'territory_black' || ann.kind === 'territory_white') {
+                  const sz = Math.max(8, step * 0.34);
+                  return (
+                    <Group key={`ann-ter-${idx}`}>
+                      <RoundedRect
+                        x={cx - sz / 2}
+                        y={cy - sz / 2}
+                        width={sz}
+                        height={sz}
+                        r={2}
+                        color={
+                          ann.kind === 'territory_black'
+                            ? boardPalette.blackStone
+                            : boardPalette.whiteStone
+                        }
+                        opacity={ann.kind === 'territory_black' ? 0.78 : 0.92}
+                      />
+                      {ann.kind === 'territory_white' ? (
+                        <RoundedRect
+                          x={cx - sz / 2}
+                          y={cy - sz / 2}
+                          width={sz}
+                          height={sz}
+                          r={2}
+                          color={boardPalette.gridLine}
+                          style="stroke"
+                          strokeWidth={1.1}
+                          opacity={0.7}
+                        />
+                      ) : null}
+                    </Group>
+                  );
+                }
+                if (ann.kind === 'eye') {
+                  return (
+                    <Group key={`ann-eye-${idx}`}>
+                      <Circle
+                        cx={cx}
+                        cy={cy}
+                        r={stoneRadius * 0.56}
+                        color="#FFFFFF"
+                        opacity={0.75}
+                      />
+                      <Circle
+                        cx={cx}
+                        cy={cy}
+                        r={stoneRadius * 0.56}
+                        color={boardPalette.eyeMarker}
+                        style="stroke"
+                        strokeWidth={2.4}
+                      />
+                      <Circle
+                        cx={cx}
+                        cy={cy}
+                        r={stoneRadius * 0.22}
+                        color={boardPalette.eyeMarker}
+                      />
+                    </Group>
+                  );
+                }
+                if (ann.kind === 'liberty') {
+                  return (
+                    <Group key={`ann-lib-${idx}`}>
+                      <Circle
+                        cx={cx}
+                        cy={cy}
+                        r={Math.max(5.5, stoneRadius * 0.34)}
+                        color="#FFFFFF"
+                      />
+                      <Circle
+                        cx={cx}
+                        cy={cy}
+                        r={Math.max(4, stoneRadius * 0.25)}
+                        color={boardPalette.libertyMarker}
+                      />
+                    </Group>
+                  );
+                }
+                if (ann.kind === 'target') {
+                  return (
+                    <Group key={`ann-tgt-${idx}`}>
+                      <Circle
+                        cx={cx}
+                        cy={cy}
+                        r={stoneRadius * 0.74}
+                        color={boardPalette.targetFill}
+                      />
+                      <Circle
+                        cx={cx}
+                        cy={cy}
+                        r={stoneRadius * 0.74}
+                        color={boardPalette.deadMarker}
+                        style="stroke"
+                        strokeWidth={2.4}
+                      />
+                    </Group>
+                  );
+                }
+                if (ann.kind === 'forbidden') {
+                  const arm = stoneRadius * 0.42;
+                  return (
+                    <Group key={`ann-forb-${idx}`}>
+                      <Circle
+                        cx={cx}
+                        cy={cy}
+                        r={stoneRadius * 0.62}
+                        color={boardPalette.forbiddenFill}
+                      />
+                      <Line
+                        p1={vec(cx - arm, cy - arm)}
+                        p2={vec(cx + arm, cy + arm)}
+                        color={boardPalette.atariMarker}
+                        strokeWidth={2.6}
+                        strokeCap="round"
+                      />
+                      <Line
+                        p1={vec(cx + arm, cy - arm)}
+                        p2={vec(cx - arm, cy + arm)}
+                        color={boardPalette.atariMarker}
+                        strokeWidth={2.6}
+                        strokeCap="round"
+                      />
+                    </Group>
+                  );
+                }
+                return null;
+              })}
 
               {/* Territory markers in scoring / finished phase */}
               {territories.map((t) => {
@@ -496,6 +700,46 @@ export function SkiaGoban({
                 );
               })}
 
+              {/* Atari warning badges drawn crisp on top of stones */}
+              {annotations
+                .filter((a) => a.kind === 'atari')
+                .map((ann, idx) => {
+                  const cx = padding + ann.x * step;
+                  const cy = padding + ann.y * step;
+                  const badgeR = Math.max(7, stoneRadius * 0.44);
+                  return (
+                    <Group key={`ann-atari-${idx}`}>
+                      <Circle
+                        cx={cx}
+                        cy={cy}
+                        r={stoneRadius * 0.94}
+                        color={boardPalette.atariMarker}
+                        style="stroke"
+                        strokeWidth={2.5}
+                      />
+                      <Circle
+                        cx={cx}
+                        cy={cy}
+                        r={badgeR}
+                        color={boardPalette.atariMarker}
+                      />
+                      <Line
+                        p1={vec(cx, cy - badgeR * 0.48)}
+                        p2={vec(cx, cy + badgeR * 0.08)}
+                        color="#FFFFFF"
+                        strokeWidth={Math.max(2, badgeR * 0.24)}
+                        strokeCap="round"
+                      />
+                      <Circle
+                        cx={cx}
+                        cy={cy + badgeR * 0.44}
+                        r={Math.max(1.2, badgeR * 0.14)}
+                        color="#FFFFFF"
+                      />
+                    </Group>
+                  );
+                })}
+
               {/* Last move indicator ring */}
               {snapshot.lastMove ? (
                 (() => {
@@ -549,6 +793,34 @@ export function SkiaGoban({
                 </Group>
               ) : null}
             </Canvas>
+
+            {/* Text label annotations overlaid cleanly over intersections */}
+            {labelAnnotations.length > 0 ? (
+              <View pointerEvents="none" style={StyleSheet.absoluteFillObject}>
+                {labelAnnotations.map((ann, idx) => {
+                  const cx = padding + ann.x * step;
+                  const cy = padding + ann.y * step;
+                  const pillW = Math.max(24, (ann.label?.length ?? 1) * 9 + 12);
+                  return (
+                    <View
+                      key={`lbl-${idx}`}
+                      style={[
+                        styles.annotationLabelPill,
+                        {
+                          width: pillW,
+                          left: cx - pillW / 2,
+                          top: cy - 11,
+                        },
+                      ]}
+                    >
+                      <Text style={styles.annotationLabelText}>
+                        {ann.label}
+                      </Text>
+                    </View>
+                  );
+                })}
+              </View>
+            ) : null}
 
             {/* Lightweight coordinate labels overlaid along edges */}
             {showCoordinates ? (
@@ -634,5 +906,20 @@ const styles = StyleSheet.create((theme) => ({
     fontWeight: '700',
     color: theme.colors.textPrimary,
     fontVariant: ['tabular-nums'],
+  },
+  annotationLabelPill: {
+    position: 'absolute',
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: 'rgba(27, 29, 32, 0.88)',
+    borderWidth: 1,
+    borderColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  annotationLabelText: {
+    color: '#FFFFFF',
+    fontSize: 11,
+    fontWeight: '700',
   },
 }));

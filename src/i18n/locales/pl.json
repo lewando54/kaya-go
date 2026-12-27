@@ -206,7 +206,20 @@
     "blackToPlay": "Ruch Czarnych",
     "whiteToPlay": "Ruch Białych",
     "lessonDone": "Ukończono",
-    "lessonStart": "Start"
+    "lessonStart": "Start",
+    "stepProgress": "Krok {{current}} z {{total}}",
+    "stepsCount": "Kroki: {{count}}",
+    "taskLabel": "Zadanie",
+    "prevStep": "Wstecz",
+    "continueStep": "Rozumiem, dalej",
+    "legendLiberty": "Oddech",
+    "legendAtari": "Atari (1 oddech)",
+    "legendTarget": "Cel ruchu",
+    "legendForbidden": "Zakazany / błąd",
+    "legendEye": "Prawdziwe oko",
+    "legendTerritory": "Terytorium",
+    "legendChain": "Łańcuch",
+    "legendCut": "Przekątna (cięcie)"
   },
   "community": {
     "title": "Społeczność OGS",

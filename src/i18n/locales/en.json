@@ -206,7 +206,20 @@
     "blackToPlay": "Black to play",
     "whiteToPlay": "White to play",
     "lessonDone": "Completed",
-    "lessonStart": "Start"
+    "lessonStart": "Start",
+    "stepProgress": "Step {{current}} of {{total}}",
+    "stepsCount": "{{count}} steps",
+    "taskLabel": "Task",
+    "prevStep": "Back",
+    "continueStep": "Got it, continue",
+    "legendLiberty": "Liberty",
+    "legendAtari": "Atari (1 liberty)",
+    "legendTarget": "Target move",
+    "legendForbidden": "Forbidden / bad",
+    "legendEye": "True eye",
+    "legendTerritory": "Territory",
+    "legendChain": "Chain",
+    "legendCut": "Diagonal (cut)"
   },
   "community": {
     "title": "OGS Ecosystem",
