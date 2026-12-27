@@ -44,46 +44,62 @@ jobs:
   ota-update:
     name: Publish Free EAS OTA Update (JS Bundle)
     needs: release-gates
-    if: github.ref == 'refs/heads/main' && secrets.EXPO_TOKEN != ''
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     env:
       APP_ENV: prod
       EXPO_PUBLIC_OGS_CLIENT_ID: ${{ secrets.OGS_PROD_CLIENT_ID }}
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
     steps:
+      - name: Skip OTA when EXPO_TOKEN is not configured
+        if: env.EXPO_TOKEN == ''
+        run: echo "EXPO_TOKEN secret is not set — skipping EAS OTA update."
       - uses: actions/checkout@v4
+        if: env.EXPO_TOKEN != ''
       - uses: actions/setup-node@v4
+        if: env.EXPO_TOKEN != ''
         with:
           node-version-file: .nvmrc
           cache: npm
       - uses: expo/expo-github-action@v8
+        if: env.EXPO_TOKEN != ''
         with:
           eas-version: latest
           token: ${{ secrets.EXPO_TOKEN }}
-      - run: npm ci --legacy-peer-deps
-      - run: eas update --branch production --auto --non-interactive
+      - if: env.EXPO_TOKEN != ''
+        run: npm ci --legacy-peer-deps
+      - if: env.EXPO_TOKEN != ''
+        run: eas update --branch production --auto --non-interactive
 
   native-release-build:
     name: EAS Production Native Build (Tag / Manual)
     needs: release-gates
     if: >
-      secrets.EXPO_TOKEN != '' && (
-        startsWith(github.ref, 'refs/tags/v') ||
-        (github.event_name == 'workflow_dispatch' && inputs.build_native == true)
-      )
+      startsWith(github.ref, 'refs/tags/v') ||
+      (github.event_name == 'workflow_dispatch' && inputs.build_native == true)
     runs-on: ubuntu-latest
     env:
       APP_ENV: prod
       EXPO_PUBLIC_OGS_CLIENT_ID: ${{ secrets.OGS_PROD_CLIENT_ID }}
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
     steps:
+      - name: Skip native build when EXPO_TOKEN is not configured
+        if: env.EXPO_TOKEN == ''
+        run: echo "EXPO_TOKEN secret is not set — skipping EAS production build."
       - uses: actions/checkout@v4
+        if: env.EXPO_TOKEN != ''
       - uses: actions/setup-node@v4
+        if: env.EXPO_TOKEN != ''
         with:
           node-version-file: .nvmrc
           cache: npm
       - uses: expo/expo-github-action@v8
+        if: env.EXPO_TOKEN != ''
         with:
           eas-version: latest
           token: ${{ secrets.EXPO_TOKEN }}
-      - run: npm ci --legacy-peer-deps
+      - if: env.EXPO_TOKEN != ''
+        run: npm ci --legacy-peer-deps
       - name: Trigger EAS Production Build
+        if: env.EXPO_TOKEN != ''
         run: eas build --profile production --platform ${{ inputs.platform || 'all' }} --non-interactive --no-wait
