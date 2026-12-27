@@ -77,18 +77,18 @@ export function SkiaGoban({
   const cols = snapshot.width;
   const rows = snapshot.height;
   const maxDim = Math.max(cols, rows);
-  const padding = showCoordinates
-    ? Math.max(18, Math.round(maxBoardPx * 0.055))
-    : Math.round(maxBoardPx * 0.045);
-  const innerMax = maxBoardPx - padding * 2;
-  const step = maxDim > 1 ? innerMax / (maxDim - 1) : innerMax;
+  const coordGutter = showCoordinates ? (maxDim >= 19 ? 14 : 18) : 6;
+  const edgeMargin = 4;
+  const usable = Math.max(40, maxBoardPx - 2 * (coordGutter + edgeMargin));
+  const step = maxDim > 1 ? usable / (maxDim - 1 + 0.96) : usable;
+  const stoneRadius = step * 0.465;
+  const padding = Math.round(coordGutter + stoneRadius + edgeMargin);
   const innerWidth = step * Math.max(0, cols - 1);
   const innerHeight = step * Math.max(0, rows - 1);
   const boardWidthPx = Math.round(innerWidth + padding * 2);
   const boardHeightPx = Math.round(innerHeight + padding * 2);
   const boardPx = boardWidthPx;
   const gridSize = cols;
-  const stoneRadius = step * 0.465;
 
   const [dragPreview, setDragPreview] = useState<Coord | null>(null);
 
@@ -835,8 +835,8 @@ export function SkiaGoban({
                         styles.coordLabel,
                         {
                           fontSize,
-                          left: pos - 6,
-                          top: 2,
+                          left: pos - 7,
+                          top: 4,
                         },
                       ]}
                     >
@@ -854,7 +854,7 @@ export function SkiaGoban({
                         styles.coordLabel,
                         {
                           fontSize,
-                          left: 2,
+                          left: 3,
                           top: pos - fontSize * 0.65,
                         },
                       ]}
@@ -885,7 +885,7 @@ const styles = StyleSheet.create((theme) => ({
   },
   coordLabel: {
     position: 'absolute',
-    width: 12,
+    width: 14,
     textAlign: 'center',
     color: theme.board.coordinateText,
     fontWeight: '600',

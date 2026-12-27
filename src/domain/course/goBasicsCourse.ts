@@ -108,13 +108,13 @@ export const GO_BASICS_COURSE: ReadonlyArray<CourseLesson> = [
         },
         boardSize: 5,
         initialState: {
-          black: 'cabacccdce',
+          black: 'cacbcccdce',
           white: 'dadbdcddde',
         },
         annotations: FIVE_BY_FIVE_TERRITORY_ANNOTATIONS,
         prompt: {
-          pl: 'Cel gry: otoczyć swoimi kamieniami więcej wolnych przecięć (terytorium) niż przeciwnik. Na planszy powyżej Czarne kontrolują lewą stronę (10 pkt), a Białe prawą (5 pkt).',
-          en: 'Goal of the game: surround more empty intersections (territory) than your opponent. Above, Black controls the left side (10 pts) and White controls the right (5 pts).',
+          pl: 'Cel gry: otoczyć swoimi kamieniami więcej wolnych przecięć (terytorium) niż przeciwnik. Na planszy poniżej Czarne kontrolują lewą stronę (10 pkt), a Białe prawą (5 pkt).',
+          en: 'Goal of the game: surround more empty intersections (territory) than your opponent. Below, Black controls the left side (10 pts) and White controls the right (5 pts).',
         },
         explanation: {
           pl: 'Gotowe — przejdźmy do pierwszej zasady na planszy: oddechów!',
@@ -677,13 +677,13 @@ export const GO_BASICS_COURSE: ReadonlyArray<CourseLesson> = [
         },
         boardSize: 5,
         initialState: {
-          black: 'cabacccdce',
+          black: 'cacbcccdce',
           white: 'dadbdcddde',
         },
         annotations: FIVE_BY_FIVE_TERRITORY_ANNOTATIONS,
         prompt: {
-          pl: 'Przykład z planszy powyżej: Czarne mają 10 pkt terytorium (czarne kwadraty), a Białe 5 pkt + 6,5 Komi = 11,5 pkt. Białe wygrywają o 1,5 punktu!',
-          en: 'Example above: Black has 10 pts of territory (dark squares) while White has 5 pts + 6.5 Komi = 11.5 pts. White wins by 1.5 points!',
+          pl: 'Przykład z planszy poniżej: Czarne mają 10 pkt terytorium (czarne kwadraty), a Białe 5 pkt + 6,5 Komi = 11,5 pkt. Białe wygrywają o 1,5 punktu!',
+          en: 'Example below: Black has 10 pts of territory (dark squares) while White has 5 pts + 6.5 Komi = 11.5 pts. White wins by 1.5 points!',
         },
         explanation: {
           pl: 'Przejdźmy teraz do praktyki domykania granic terytorium.',
@@ -704,7 +704,7 @@ export const GO_BASICS_COURSE: ReadonlyArray<CourseLesson> = [
         },
         boardSize: 5,
         initialState: {
-          black: 'cabaccce',
+          black: 'cacbccce',
           white: 'dadbdcddde',
         },
         annotations: [{ x: 2, y: 3, kind: 'target' }],
@@ -736,7 +736,7 @@ export const GO_BASICS_COURSE: ReadonlyArray<CourseLesson> = [
         },
         boardSize: 5,
         initialState: {
-          black: 'cabacccd',
+          black: 'cacbcccd',
           white: 'dadbdcdd',
         },
         annotations: [

@@ -102,9 +102,25 @@ function LegendGlyph({ kind }: { kind: LegendKey }) {
       );
     case 'territory':
       return (
-        <Svg width={14} height={14} viewBox="0 0 14 14">
-          <Rect x={2} y={3} width={4.5} height={8} rx={1} fill={boardPalette.blackStone} />
-          <Rect x={7.5} y={3} width={4.5} height={8} rx={1} fill={boardPalette.whiteStone} stroke={boardPalette.gridLine} strokeWidth={1} />
+        <Svg width={18} height={14} viewBox="0 0 18 14">
+          <Rect
+            x={1.5}
+            y={4}
+            width={6}
+            height={6}
+            rx={1.2}
+            fill={boardPalette.blackStone}
+          />
+          <Rect
+            x={10.5}
+            y={4}
+            width={6}
+            height={6}
+            rx={1.2}
+            fill={boardPalette.whiteStone}
+            stroke={boardPalette.gridLine}
+            strokeWidth={1.2}
+          />
         </Svg>
       );
     case 'chain':
