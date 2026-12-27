@@ -8,7 +8,7 @@ import { NativeButton } from '@/components/ui/NativeButton';
 import { StatusBanner } from '@/components/ui/StatusBanner';
 import {
   ChevronRightIcon,
-  LessonMotifWatermark,
+  LessonMiniDiagram,
 } from '@/components/ui/GoMotifIcons';
 import {
   GO_BASICS_COURSE,
@@ -28,13 +28,13 @@ import {
 import { downloadOgsCollectionOffline } from '@/services/tsumego/tsumegoSync';
 
 // Traditional Japanese mineral pigment accents — calm, flat, distinct per lesson
-const LESSON_COLORS: Record<string, { badge: string; tint: string }> = {
-  'lesson-1-liberties': { badge: '#3B5B8A', tint: '#EBF0F7' },
-  'lesson-2-atari': { badge: '#B83B2A', tint: '#F7E7E4' },
-  'lesson-3-ko': { badge: '#A65E0B', tint: '#F7EEDB' },
-  'lesson-4-two-eyes': { badge: '#2E6F4E', tint: '#E4F1EA' },
-  'lesson-5-scoring': { badge: '#2B6E75', tint: '#E3F0F1' },
-  'lesson-6-tactics': { badge: '#6E4670', tint: '#F0E9F1' },
+const LESSON_COLORS: Record<string, string> = {
+  'lesson-1-liberties': '#3B5B8A',
+  'lesson-2-atari': '#B83B2A',
+  'lesson-3-ko': '#A65E0B',
+  'lesson-4-two-eyes': '#2E6F4E',
+  'lesson-5-scoring': '#2B6E75',
+  'lesson-6-tactics': '#6E4670',
 };
 
 export default function LearnScreen() {
@@ -109,7 +109,6 @@ export default function LearnScreen() {
         </View>
         <Text style={styles.sectionSub}>{t('learn.basicsSubtitle')}</Text>
 
-        {/* Course completion progress bar (Nielsen #1 Visibility of System Status) */}
         <View style={styles.progressTrack}>
           <View
             style={[
@@ -122,11 +121,8 @@ export default function LearnScreen() {
         <View style={styles.list}>
           {GO_BASICS_COURSE.map((lesson) => {
             const done = completedLessons.includes(lesson.id);
-            const palette = LESSON_COLORS[lesson.id] ?? {
-              badge: theme.colors.accent,
-              tint: theme.colors.accentMuted,
-            };
-            const circleColor = done ? theme.colors.success : palette.badge;
+            const accent = LESSON_COLORS[lesson.id] ?? theme.colors.accent;
+            const circleColor = done ? theme.colors.success : accent;
             const rawTitle = pickLocalized(lesson.title, locale).replace(
               /^\d+\.\s*/,
               '',
@@ -143,15 +139,6 @@ export default function LearnScreen() {
                   pressed && styles.lessonCardPressed,
                 ]}
               >
-                {/* Subtle tinted Go-motif watermark in the right background */}
-                <View pointerEvents="none" style={styles.watermarkWrap}>
-                  <LessonMotifWatermark
-                    lessonId={lesson.id}
-                    color={palette.badge}
-                    size={74}
-                  />
-                </View>
-
                 {/* Colored numbered circle badge */}
                 <View
                   style={[
@@ -164,38 +151,32 @@ export default function LearnScreen() {
                   </Text>
                 </View>
 
+                {/* Title & concise summary — no redundant "Start" badge */}
                 <View style={styles.lessonBody}>
                   <Text style={styles.cardTitle}>{rawTitle}</Text>
                   <Text style={styles.cardSub} numberOfLines={2}>
                     {pickLocalized(lesson.summary, locale)}
                   </Text>
-                  <View style={styles.lessonMetaRow}>
-                    <View
-                      style={[
-                        styles.lessonPill,
-                        {
-                          backgroundColor: done
-                            ? theme.colors.successMuted
-                            : theme.colors.surfaceSecondary,
-                        },
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.lessonPillText,
-                          {
-                            color: done
-                              ? theme.colors.success
-                              : palette.badge,
-                          },
-                        ]}
-                      >
-                        {done ? t('learn.lessonDone') : t('learn.lessonStart')}
-                      </Text>
+                  {done ? (
+                    <View style={styles.donePillRow}>
+                      <View style={styles.savedPill}>
+                        <Text style={styles.savedTag}>
+                          {t('learn.lessonDone')}
+                        </Text>
+                      </View>
                     </View>
-                  </View>
+                  ) : null}
                 </View>
 
+                {/* Crisp, centered mini Go diagram + trailing chevron */}
+                <View style={styles.diagramBox}>
+                  <LessonMiniDiagram
+                    lessonId={lesson.id}
+                    color={accent}
+                    gridColor={theme.colors.borderStrong}
+                    size={42}
+                  />
+                </View>
                 <ChevronRightIcon size={18} color={theme.colors.textMuted} />
               </Pressable>
             );
@@ -208,6 +189,7 @@ export default function LearnScreen() {
         <Text style={styles.sectionTitle}>{t('learn.tsumegoSection')}</Text>
         <Text style={styles.sectionSub}>{t('learn.tsumegoSubtitle')}</Text>
 
+        {/* Starter Offline Tsumego Card — clean non-overlapping badge inside metadata row */}
         <Pressable
           testID="tsumego-starter-pack"
           accessibilityRole="button"
@@ -218,15 +200,17 @@ export default function LearnScreen() {
           ]}
         >
           <View style={styles.starterBody}>
-            <View style={styles.rowBetween}>
-              <Text style={styles.cardTitle}>{t('learn.starterPack')}</Text>
+            <Text style={styles.cardTitle} numberOfLines={1}>
+              {t('learn.starterPack')}
+            </Text>
+            <View style={styles.starterMetaRow}>
+              <Text style={styles.cardSub}>
+                {STARTER_TSUMEGO_PUZZLES.length} Tsumego · 25k–15k
+              </Text>
               <View style={styles.savedPill}>
                 <Text style={styles.savedTag}>{t('learn.savedOffline')}</Text>
               </View>
             </View>
-            <Text style={styles.cardSub}>
-              {STARTER_TSUMEGO_PUZZLES.length} Tsumego · 25k–15k
-            </Text>
           </View>
           <ChevronRightIcon size={18} color={theme.colors.textMuted} />
         </Pressable>
@@ -350,29 +334,21 @@ const styles = StyleSheet.create((theme) => ({
     borderWidth: 1,
     borderRadius: theme.radius.md,
     padding: theme.spacing.sm,
-    overflow: 'hidden',
-    position: 'relative',
   },
   lessonCardPressed: {
     backgroundColor: theme.colors.surfaceSecondary,
     transform: [{ scale: 0.99 }],
   },
-  watermarkWrap: {
-    position: 'absolute',
-    right: 22,
-    bottom: -10,
-    opacity: 0.11,
-  },
   lessonCircle: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     alignItems: 'center',
     justifyContent: 'center',
   },
   lessonCircleText: {
     color: '#FFFFFF',
-    fontSize: theme.typography.size.md,
+    fontSize: theme.typography.size.sm,
     fontWeight: '700',
     fontVariant: ['tabular-nums'],
   },
@@ -380,18 +356,19 @@ const styles = StyleSheet.create((theme) => ({
     flex: 1,
     gap: 2,
   },
-  lessonMetaRow: {
+  donePillRow: {
     flexDirection: 'row',
     marginTop: 4,
   },
-  lessonPill: {
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: theme.radius.pill,
-  },
-  lessonPillText: {
-    fontSize: 11,
-    fontWeight: '700',
+  diagramBox: {
+    width: 46,
+    height: 46,
+    borderRadius: theme.radius.sm,
+    backgroundColor: theme.colors.background,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   starterTsumegoCard: {
     flexDirection: 'row',
@@ -405,7 +382,13 @@ const styles = StyleSheet.create((theme) => ({
   },
   starterBody: {
     flex: 1,
-    gap: 2,
+    gap: 4,
+  },
+  starterMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: theme.spacing.xs,
   },
   savedPill: {
     backgroundColor: theme.colors.successMuted,
@@ -423,9 +406,9 @@ const styles = StyleSheet.create((theme) => ({
     fontSize: theme.typography.size.md,
     fontWeight: '600',
     color: theme.colors.textPrimary,
+    flexShrink: 1,
   },
   cardSub: {
-    marginTop: 2,
     fontSize: theme.typography.size.sm,
     color: theme.colors.textSecondary,
     lineHeight: 19,

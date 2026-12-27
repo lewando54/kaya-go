@@ -1,15 +1,18 @@
-import type { JGOFPlayerClock, JGOFTimeControl } from 'goban-engine';
+import type { JGOFTimeControl } from 'goban-engine';
 import {
   coordToOgsSgf,
   ogsSgfToCoord,
 } from '@/domain/go-engine/GoEngineAdapter';
 import type {
+  GamePhase,
   Ruleset,
   StandardBoardSize,
   StoneColor,
-  SupportedBoardSize,
 } from '@/domain/go-engine/types';
-import { CLOCK_PRESETS } from '@/domain/clock/MonotonicClockEngine';
+import {
+  CLOCK_PRESETS,
+  type OgsRawClockPayload,
+} from '@/domain/clock/MonotonicClockEngine';
 import { ogsSocketClient } from '@/services/ogs-socket/OgsSocketClient';
 import { useActiveGameStore } from '@/stores/activeGameStore';
 import { useAuthStore } from '@/stores/authStore';
@@ -29,43 +32,82 @@ export interface OgsInGameChatMessage {
   moveNumber: number;
 }
 
+function resolveWinnerColor(
+  winner: unknown,
+  blackId?: number,
+  whiteId?: number,
+): StoneColor | 'tie' | undefined {
+  if (winner === 'black' || winner === 'white' || winner === 'tie') {
+    return winner;
+  }
+  if (typeof winner === 'number') {
+    if (blackId !== undefined && winner === blackId) return 'black';
+    if (whiteId !== undefined && winner === whiteId) return 'white';
+  }
+  return undefined;
+}
+
 /**
- * Coordinates live & correspondence OGS games over Socket.IO with the local Zustand + GoEngine store.
+ * Coordinates live & correspondence OGS games over GobanSocket (raw WebSocket)
+ * with the local Zustand + GoEngine + MonotonicClock store.
  */
 export function attachOgsGameBridge(
   ogsGameId: number,
-  onChatMessage?: (msg: OgsInGameChatMessage) => void,
+  callbacks?: {
+    onChatMessage?: (msg: OgsInGameChatMessage) => void;
+    onServerError?: (message: string) => void;
+  },
 ): () => void {
   const sessionId = `ogs-${ogsGameId}`;
+  let knownBlackPlayerId: number | undefined;
 
   const handleGameData = (id: number, raw: Record<string, unknown>) => {
     if (id !== ogsGameId) return;
 
-    const width = (typeof raw.width === 'number' ? raw.width : 19) as SupportedBoardSize;
-    const height = (typeof raw.height === 'number' ? raw.height : 19) as SupportedBoardSize;
+    const width = typeof raw.width === 'number' ? raw.width : 19;
+    const height = typeof raw.height === 'number' ? raw.height : 19;
     const rules = (typeof raw.rules === 'string' ? raw.rules : 'japanese') as Ruleset;
     const handicap = typeof raw.handicap === 'number' ? raw.handicap : 0;
     const komi = typeof raw.komi === 'number' ? raw.komi : undefined;
     const ranked = Boolean(raw.ranked);
     const disableAnalysis = Boolean(raw.disable_analysis);
     const rengo = Boolean(raw.rengo);
+    const phase = (
+      raw.phase === 'play' ||
+      raw.phase === 'stone removal' ||
+      raw.phase === 'finished'
+        ? raw.phase
+        : 'play'
+    ) as GamePhase;
 
     const players = (raw.players ?? {}) as {
       black?: { id?: number; username?: string };
       white?: { id?: number; username?: string };
     };
 
+    const blackId =
+      players.black?.id ??
+      (typeof raw.black_player_id === 'number' ? raw.black_player_id : undefined);
+    const whiteId =
+      players.white?.id ??
+      (typeof raw.white_player_id === 'number' ? raw.white_player_id : undefined);
+    knownBlackPlayerId = blackId;
+
     const currentUserId = useAuthStore.getState().user?.id;
     let localPlayerColor: StoneColor | undefined;
-    if (currentUserId && players.black?.id === currentUserId) {
+    if (currentUserId && blackId === currentUserId) {
       localPlayerColor = 'black';
-    } else if (currentUserId && players.white?.id === currentUserId) {
+    } else if (currentUserId && whiteId === currentUserId) {
       localPlayerColor = 'white';
     }
 
     const rawMoves = Array.isArray(raw.moves) ? raw.moves : [];
     const parsedMoves: Array<{ x: number; y: number }> = rawMoves.map((entry) => {
-      if (Array.isArray(entry) && typeof entry[0] === 'number' && typeof entry[1] === 'number') {
+      if (
+        Array.isArray(entry) &&
+        typeof entry[0] === 'number' &&
+        typeof entry[1] === 'number'
+      ) {
         return { x: entry[0], y: entry[1] };
       }
       if (typeof entry === 'string') {
@@ -74,7 +116,9 @@ export function attachOgsGameBridge(
       return { x: -1, y: -1 };
     });
 
-    const tc = (raw.time_control as JGOFTimeControl | undefined) ?? CLOCK_PRESETS.live_byoyomi;
+    const tc =
+      (raw.time_control as JGOFTimeControl | undefined) ??
+      CLOCK_PRESETS.live_byoyomi;
 
     const rengoTeams = raw.rengo_teams as
       | {
@@ -83,7 +127,14 @@ export function attachOgsGameBridge(
         }
       | undefined;
 
-    useActiveGameStore.getState().hydrateExternalGame({
+    const outcome =
+      typeof raw.outcome === 'string' && raw.outcome.length > 0
+        ? raw.outcome
+        : undefined;
+    const winner = resolveWinnerColor(raw.winner, blackId, whiteId);
+
+    const store = useActiveGameStore.getState();
+    store.hydrateExternalGame({
       id: sessionId,
       source: 'ogs',
       ogsGameId,
@@ -101,10 +152,28 @@ export function attachOgsGameBridge(
         ranked,
         disableAnalysis,
         moves: parsedMoves,
+        phase,
+        outcome,
+        winner,
         rengo,
         rengoTeams,
       },
     });
+
+    // Apply removed stones if gamedata arrived during stone removal / finished
+    if (typeof raw.removed === 'string' && raw.removed.length > 0) {
+      store.syncExternalRemovedStones(sessionId, raw.removed);
+    }
+
+    // Immediately sync the clock included in gamedata so time starts ticking at once!
+    if (raw.clock && typeof raw.clock === 'object') {
+      store.syncExternalClock(
+        sessionId,
+        raw.clock as OgsRawClockPayload,
+        blackId,
+        ogsSocketClient.getClockDriftMs(),
+      );
+    }
   };
 
   const handleMove = (id: number, raw: Record<string, unknown>) => {
@@ -112,8 +181,23 @@ export function attachOgsGameBridge(
     const store = useActiveGameStore.getState();
     store.setPendingOgsMove(sessionId, false);
 
+    // Guard against duplicate move delivery when gamedata already includes this move
+    const incomingMoveNumber =
+      typeof raw.move_number === 'number' ? raw.move_number : undefined;
+    const currentMoveNum = store.sessions[sessionId]?.snapshot.moveNumber ?? 0;
+    if (
+      incomingMoveNumber !== undefined &&
+      incomingMoveNumber <= currentMoveNum
+    ) {
+      return;
+    }
+
     const move = raw.move;
-    if (Array.isArray(move) && typeof move[0] === 'number' && typeof move[1] === 'number') {
+    if (
+      Array.isArray(move) &&
+      typeof move[0] === 'number' &&
+      typeof move[1] === 'number'
+    ) {
       if (move[0] < 0 || move[1] < 0) {
         store.passTurn(sessionId);
       } else {
@@ -131,36 +215,36 @@ export function attachOgsGameBridge(
 
   const handleClock = (id: number, raw: Record<string, unknown>) => {
     if (id !== ogsGameId) return;
-    const clock = useActiveGameStore.getState().getClock(sessionId);
-    if (!clock) return;
+    useActiveGameStore
+      .getState()
+      .syncExternalClock(
+        sessionId,
+        raw as OgsRawClockPayload,
+        knownBlackPlayerId,
+        ogsSocketClient.getClockDriftMs(),
+      );
+  };
 
-    const blackClock = raw.black_time as JGOFPlayerClock | undefined;
-    const whiteClock = raw.white_time as JGOFPlayerClock | undefined;
-    const blackPlayerId = raw.black_player_id;
-    const currentPlayerId = raw.current_player;
-    const currentColor: StoneColor =
-      currentPlayerId === blackPlayerId ? 'black' : 'white';
-    const paused = Boolean(raw.pause);
-
-    if (blackClock && whiteClock) {
-      clock.syncFromOgsClock(currentColor, blackClock, whiteClock, paused);
-      useActiveGameStore.getState().tickClock(sessionId);
-    }
+  const handlePhase = (id: number, phase: GamePhase) => {
+    if (id !== ogsGameId) return;
+    useActiveGameStore.getState().setPendingOgsMove(sessionId, false);
+    useActiveGameStore.getState().applyExternalPhase(sessionId, phase);
   };
 
   const handleRemovedStones = (id: number, raw: Record<string, unknown>) => {
     if (id !== ogsGameId) return;
-    const engine = useActiveGameStore.getState().getEngine(sessionId);
-    if (!engine) return;
-    const allRemoved = typeof raw.all_removed === 'string' ? raw.all_removed : '';
-    engine.setRemovedStonesFromString(allRemoved);
+    const allRemoved =
+      typeof raw.all_removed === 'string' ? raw.all_removed : '';
+    useActiveGameStore
+      .getState()
+      .syncExternalRemovedStones(sessionId, allRemoved);
   };
 
   const handleChat = (id: number, raw: Record<string, unknown>) => {
-    if (id !== ogsGameId || !onChatMessage) return;
+    if (id !== ogsGameId || !callbacks?.onChatMessage) return;
     const line = (raw.line ?? raw) as Record<string, unknown>;
     if (typeof line.body === 'string' && typeof line.username === 'string') {
-      onChatMessage({
+      callbacks.onChatMessage({
         id: String(line.chat_id ?? `${Date.now()}-${Math.random()}`),
         username: line.username,
         body: line.body,
@@ -170,11 +254,19 @@ export function attachOgsGameBridge(
     }
   };
 
+  const handleError = (id: number, message: string) => {
+    if (id !== ogsGameId) return;
+    useActiveGameStore.getState().setPendingOgsMove(sessionId, false);
+    callbacks?.onServerError?.(message);
+  };
+
   ogsSocketClient.on('gameData', handleGameData);
   ogsSocketClient.on('gameMove', handleMove);
   ogsSocketClient.on('gameClock', handleClock);
+  ogsSocketClient.on('gamePhase', handlePhase);
   ogsSocketClient.on('gameRemovedStones', handleRemovedStones);
   ogsSocketClient.on('gameChat', handleChat);
+  ogsSocketClient.on('gameError', handleError);
   ogsSocketClient.subscribeGame(ogsGameId);
 
   return () => {
@@ -182,13 +274,20 @@ export function attachOgsGameBridge(
     ogsSocketClient.off('gameData', handleGameData);
     ogsSocketClient.off('gameMove', handleMove);
     ogsSocketClient.off('gameClock', handleClock);
+    ogsSocketClient.off('gamePhase', handlePhase);
     ogsSocketClient.off('gameRemovedStones', handleRemovedStones);
     ogsSocketClient.off('gameChat', handleChat);
+    ogsSocketClient.off('gameError', handleError);
   };
 }
 
 export const ogsGameCommands = {
-  playMove(ogsGameId: number, x: number, y: number, expectedMoveNumber: number): void {
+  playMove(
+    ogsGameId: number,
+    x: number,
+    y: number,
+    expectedMoveNumber: number,
+  ): void {
     const sessionId = `ogs-${ogsGameId}`;
     useActiveGameStore.getState().setPendingOgsMove(sessionId, true);
     ogsSocketClient.sendMove(ogsGameId, coordToOgsSgf(x, y), expectedMoveNumber);
@@ -202,6 +301,10 @@ export const ogsGameCommands = {
 
   resign(ogsGameId: number): void {
     ogsSocketClient.sendGameCommand('game/resign', { game_id: ogsGameId });
+  },
+
+  cancel(ogsGameId: number): void {
+    ogsSocketClient.sendGameCommand('game/cancel', { game_id: ogsGameId });
   },
 
   requestUndo(ogsGameId: number, moveNumber: number): void {
@@ -218,7 +321,11 @@ export const ogsGameCommands = {
     });
   },
 
-  toggleRemovedStones(ogsGameId: number, stonesSgf: string, removed: boolean): void {
+  toggleRemovedStones(
+    ogsGameId: number,
+    stonesSgf: string,
+    removed: boolean,
+  ): void {
     ogsSocketClient.sendGameCommand('game/removed_stones/set', {
       game_id: ogsGameId,
       stones: stonesSgf,
@@ -230,6 +337,7 @@ export const ogsGameCommands = {
     ogsSocketClient.sendGameCommand('game/removed_stones/accept', {
       game_id: ogsGameId,
       stones: stonesSgf,
+      strict_seki_mode: false,
     });
   },
 

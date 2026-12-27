@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
+  ActivityIndicator,
   Alert,
   AppState,
   Linking,
@@ -10,7 +11,8 @@ import {
 } from 'react-native';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { StyleSheet } from 'react-native-unistyles';
+import { StyleSheet, useUnistyles } from 'react-native-unistyles';
+import { useQueryClient } from '@tanstack/react-query';
 import * as Sharing from 'expo-sharing';
 import { File, Paths } from 'expo-file-system';
 import { SkiaGoban } from '@/components/goban/SkiaGoban';
@@ -22,8 +24,11 @@ import { toPrettyCoord } from '@/domain/go-engine/GoEngineAdapter';
 import { getOgsReportModerationUrl } from '@/domain/anti-cheat/AntiCheatGuard';
 import type { Coord, GoMoveErrorCode } from '@/domain/go-engine/types';
 import { useActiveGameStore } from '@/stores/activeGameStore';
+import { useAuthStore } from '@/stores/authStore';
 import { useSettingsStore } from '@/stores/settingsStore';
 import { useSocketStore } from '@/stores/socketStore';
+import { ogsQueryKeys } from '@/services/api/ogsHooks';
+import { ogsSocketClient } from '@/services/ogs-socket/OgsSocketClient';
 import {
   attachOgsGameBridge,
   ogsGameCommands,
@@ -51,7 +56,9 @@ function errorCodeToI18nKey(code: GoMoveErrorCode): string {
 export default function ActiveGameScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t } = useTranslation();
+  const { theme } = useUnistyles();
   const router = useRouter();
+  const queryClient = useQueryClient();
 
   const gameId = id ?? '';
   const session = useActiveGameStore((s) => s.sessions[gameId]);
@@ -66,6 +73,18 @@ export default function ActiveGameScreen() {
   const [chatInput, setChatInput] = useState('');
   const [chatLog, setChatLog] = useState<OgsInGameChatMessage[]>([]);
   const [integrityAlert, setIntegrityAlert] = useState<string | null>(null);
+  const [serverError, setServerError] = useState<string | null>(null);
+  const [loadTimedOut, setLoadTimedOut] = useState(false);
+
+  // Track currently viewed game so foreground notifications for THIS game are suppressed
+  useEffect(() => {
+    useActiveGameStore.getState().setCurrentGameId(gameId);
+    return () => {
+      if (useActiveGameStore.getState().currentGameId === gameId) {
+        useActiveGameStore.getState().setCurrentGameId(null);
+      }
+    };
+  }, [gameId]);
 
   // Connect OGS real-time bridge when opening an OGS game (`ogs-<num>`)
   useEffect(() => {
@@ -73,10 +92,32 @@ export default function ActiveGameScreen() {
     const ogsId = Number(gameId.slice(4));
     if (!Number.isFinite(ogsId)) return;
 
-    const detach = attachOgsGameBridge(ogsId, (msg) => {
-      setChatLog((prev) => [...prev.slice(-100), msg]);
+    setLoadTimedOut(false);
+    setServerError(null);
+
+    if (ogsSocketClient.getState() === 'idle') {
+      void useAuthStore.getState().hydrateSession();
+    }
+
+    const detach = attachOgsGameBridge(ogsId, {
+      onChatMessage: (msg) => {
+        setChatLog((prev) => [...prev.slice(-100), msg]);
+      },
+      onServerError: (msg) => {
+        setServerError(msg);
+      },
     });
-    return detach;
+
+    const timeout = setTimeout(() => {
+      if (!useActiveGameStore.getState().sessions[gameId]) {
+        setLoadTimedOut(true);
+      }
+    }, 10_000);
+
+    return () => {
+      clearTimeout(timeout);
+      detach();
+    };
   }, [gameId]);
 
   // Connect P2P protocol + AppState focus monitor for P2P matches
@@ -129,9 +170,36 @@ export default function ActiveGameScreen() {
 
   if (!session) {
     return (
-      <View style={styles.loadingWrap}>
-        <Text style={styles.loadingText}>{t('common.loading')}</Text>
-      </View>
+      <>
+        <Stack.Screen options={{ title: t('common.loading') }} />
+        <View style={styles.loadingWrap}>
+          {loadTimedOut ? (
+            <SurfaceCard style={styles.retryCard}>
+              <Text style={styles.scoringTitle}>{t('game.reconnecting')}</Text>
+              <Text style={styles.loadingText}>{t('errors.networkOffline')}</Text>
+              <NativeButton
+                label={t('common.retry')}
+                onPress={() => {
+                  setLoadTimedOut(false);
+                  if (gameId.startsWith('ogs-')) {
+                    const ogsId = Number(gameId.slice(4));
+                    void useAuthStore.getState().hydrateSession().then(() => {
+                      if (Number.isFinite(ogsId)) {
+                        ogsSocketClient.subscribeGame(ogsId);
+                      }
+                    });
+                  }
+                }}
+              />
+            </SurfaceCard>
+          ) : (
+            <>
+              <ActivityIndicator size="large" color={theme.colors.accent} />
+              <Text style={styles.loadingText}>{t('common.loading')}</Text>
+            </>
+          )}
+        </View>
+      </>
     );
   }
 
@@ -203,15 +271,42 @@ export default function ActiveGameScreen() {
     }
   };
 
-  const handleResign = () => {
-    Alert.alert(t('game.resignConfirmTitle'), t('game.resignConfirmBody'), [
+  const canCancelOgs =
+    session.source === 'ogs' &&
+    Boolean(store.getEngine(gameId)?.canCancelGame());
+
+  const handleResignOrCancel = () => {
+    const title = canCancelOgs
+      ? t('game.cancelConfirmTitle')
+      : t('game.resignConfirmTitle');
+    const body = canCancelOgs
+      ? t('game.cancelConfirmBody')
+      : t('game.resignConfirmBody');
+    const confirmLabel = canCancelOgs
+      ? t('game.cancelGame')
+      : t('game.resign');
+
+    Alert.alert(title, body, [
       { text: t('common.cancel'), style: 'cancel' },
       {
-        text: t('game.resign'),
+        text: confirmLabel,
         style: 'destructive',
         onPress: () => {
           if (session.source === 'ogs' && session.ogsGameId) {
-            ogsGameCommands.resign(session.ogsGameId);
+            try {
+              if (canCancelOgs) {
+                ogsGameCommands.cancel(session.ogsGameId);
+              } else {
+                ogsGameCommands.resign(session.ogsGameId);
+              }
+              void queryClient.invalidateQueries({
+                queryKey: ogsQueryKeys.overview,
+              });
+            } catch (e) {
+              setServerError(
+                e instanceof Error ? e.message : t('errors.networkOffline'),
+              );
+            }
           } else if (session.source === 'p2p') {
             getP2pSession(gameId)?.protocol.sendResign();
             store.resignGame(gameId, session.localPlayerColor ?? snapshot.turn);
@@ -264,6 +359,9 @@ export default function ActiveGameScreen() {
         ) : null}
         {integrityAlert ? (
           <StatusBanner message={integrityAlert} tone="danger" />
+        ) : null}
+        {serverError ? (
+          <StatusBanner message={serverError} tone="danger" />
         ) : null}
         {session.lastError ? (
           <StatusBanner
@@ -484,8 +582,8 @@ export default function ActiveGameScreen() {
               testID="btn-resign"
               size="sm"
               variant="danger"
-              label={t('game.resign')}
-              onPress={handleResign}
+              label={canCancelOgs ? t('game.cancelGame') : t('game.resign')}
+              onPress={handleResignOrCancel}
             />
           </View>
         ) : null}
@@ -561,9 +659,18 @@ const styles = StyleSheet.create((theme) => ({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: theme.colors.background,
+    padding: theme.spacing.lg,
+    gap: theme.spacing.sm,
+  },
+  retryCard: {
+    width: '100%',
+    maxWidth: 340,
+    gap: theme.spacing.sm,
+    alignItems: 'center',
   },
   loadingText: {
     color: theme.colors.textSecondary,
+    textAlign: 'center',
   },
   playerBar: {
     flexDirection: 'row',

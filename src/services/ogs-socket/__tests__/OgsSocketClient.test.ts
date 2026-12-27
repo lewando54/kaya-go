@@ -1,46 +1,47 @@
 import { EventEmitter } from 'eventemitter3';
-import type { Socket } from 'socket.io-client';
 import {
   OgsSocketClient,
+  type RawGobanSocketLike,
   type SocketConnectionState,
 } from '../OgsSocketClient';
 
-class FakeSocket extends EventEmitter {
+class FakeGobanSocket extends EventEmitter implements RawGobanSocketLike {
   connected = false;
-  emitted: Array<{ event: string; payload: unknown }> = [];
+  clock_drift = 0;
+  authenticatedWith: unknown = null;
+  sent: Array<{ command: string; data: Record<string, unknown> }> = [];
 
-  override emit(event: string | symbol, ...args: unknown[]): boolean {
-    if (typeof event === 'string') {
-      this.emitted.push({ event, payload: args[0] });
-    }
-    return true;
+  authenticate(data: { jwt: string }): void {
+    this.authenticatedWith = data;
   }
 
-  triggerServerEvent(event: string, payload?: unknown): void {
-    super.emit(event, payload);
+  send(command: string, data: Record<string, unknown>): void {
+    this.sent.push({ command, data });
   }
 
-  connect(): this {
+  triggerOpen(): void {
     this.connected = true;
-    this.triggerServerEvent('connect');
-    return this;
+    super.emit('connect');
   }
 
-  disconnect(): this {
+  triggerServerEvent(event: string, ...args: unknown[]): void {
+    super.emit(event, ...args);
+  }
+
+  disconnect(): void {
     this.connected = false;
-    this.triggerServerEvent('disconnect');
-    return this;
+    super.emit('disconnect');
   }
 }
 
-describe('OgsSocketClient', () => {
-  it('authenticates, resyncs subscribed games, and flushes queued idempotent moves after reconnect', () => {
-    const fake = new FakeSocket();
+describe('OgsSocketClient (GobanSocket raw WebSocket transport)', () => {
+  it('authenticates with JWT, resyncs subscribed games, and flushes queued idempotent moves', () => {
+    const fake = new FakeGobanSocket();
     const states: SocketConnectionState[] = [];
 
     const client = new OgsSocketClient({
       wsUrl: 'https://beta.online-go.com',
-      socketFactory: () => fake as unknown as Socket,
+      socketFactory: () => fake,
     });
     client.on('stateChanged', (s) => states.push(s));
 
@@ -48,8 +49,6 @@ describe('OgsSocketClient', () => {
       playerId: 42,
       username: 'kayatest',
       jwt: 'jwt-123',
-      notificationAuth: 'notif-abc',
-      chatAuth: 'chat-def',
     });
 
     client.subscribeGame(999);
@@ -58,8 +57,8 @@ describe('OgsSocketClient', () => {
     client.sendMove(999, 'dd', 5);
     expect(client.getPendingMoveCount()).toBe(1);
 
-    // Server connects -> authenticate -> resync -> connected -> flush queued move
-    fake.connect();
+    // Server opens -> authenticate -> resync -> connected -> flush queued move
+    fake.triggerOpen();
     expect(client.getState()).toBe('connected');
     expect(states).toEqual([
       'connecting',
@@ -67,21 +66,30 @@ describe('OgsSocketClient', () => {
       'resyncing',
       'connected',
     ]);
+    expect(fake.authenticatedWith).toMatchObject({ jwt: 'jwt-123' });
 
-    const emittedEvents = fake.emitted.map((e) => e.event);
-    expect(emittedEvents).toContain('authenticate');
-    expect(emittedEvents).toContain('notification/connect');
-    expect(emittedEvents).toContain('game/connect');
-    expect(emittedEvents.filter((e) => e === 'game/move')).toHaveLength(1);
+    const sentCommands = fake.sent.map((e) => e.command);
+    expect(sentCommands).toContain('game/connect');
+    expect(sentCommands.filter((c) => c === 'game/move')).toHaveLength(1);
 
     // Server confirms move_number 5 -> clears pending queue
     fake.triggerServerEvent('game/999/move', { move_number: 5, move: [3, 3] });
     expect(client.getPendingMoveCount()).toBe(0);
 
-    // Simulate network drop -> offline -> reconnect
+    // Phase updates & automatch/start propagate cleanly
+    const phases: string[] = [];
+    client.on('gamePhase', (_id, phase) => phases.push(phase));
+    fake.triggerServerEvent('game/999/phase', 'finished');
+    expect(phases).toEqual(['finished']);
+
+    const matches: number[] = [];
+    client.on('automatchStart', ({ gameId }) => matches.push(gameId));
+    fake.triggerServerEvent('automatch/start', { uuid: 'u1', game_id: 777 });
+    expect(matches).toEqual([777]);
+
+    // Network drop -> offline -> reconnect
     client.setNetworkReachable(false);
     expect(client.getState()).toBe('offline');
-
     client.setNetworkReachable(true);
     expect(client.getState()).toBe('connected');
 
@@ -89,27 +97,26 @@ describe('OgsSocketClient', () => {
     expect(client.getState()).toBe('idle');
   });
 
-  it('computes clock drift from net/pong packets', () => {
-    const fake = new FakeSocket();
+  it('tracks clock drift from GobanSocket latency events and active-bots online list', () => {
+    const fake = new FakeGobanSocket();
     const client = new OgsSocketClient({
       wsUrl: 'https://beta.online-go.com',
-      socketFactory: () => fake as unknown as Socket,
+      socketFactory: () => fake,
     });
     client.connect({
       playerId: 1,
       username: 'tester',
       jwt: 'jwt',
-      notificationAuth: 'n',
-      chatAuth: 'c',
     });
-    fake.connect();
+    fake.triggerOpen();
 
-    const now = Date.now();
-    fake.triggerServerEvent('net/pong', {
-      client: now - 100,
-      server: now + 500,
-    });
-    expect(client.getClockDriftMs()).toBeGreaterThan(400);
+    fake.triggerServerEvent('latency', 80, 420);
+    expect(client.getClockDriftMs()).toBe(420);
+
+    fake.triggerServerEvent('active-bots', { '101': {}, '202': {} });
+    expect(client.getOnlineBotIds().has(101)).toBe(true);
+    expect(client.getOnlineBotIds().has(202)).toBe(true);
+
     client.disconnect(true);
   });
 });

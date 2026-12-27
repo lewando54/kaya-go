@@ -46,8 +46,8 @@ export const GO_BASICS_COURSE: ReadonlyArray<CourseLesson> = [
       en: '1. Board, Stones & Liberties',
     },
     summary: {
-      pl: 'Poznaj przecięcia, oddechy (liberties) oraz sposób łączenia kamieni w grupy.',
-      en: 'Learn intersections, liberties, and how adjacent stones form connected groups.',
+      pl: 'Przecięcia, oddechy (liberties) i łączenie kamieni w grupy.',
+      en: 'Intersections, liberties, and connecting stones into groups.',
     },
     steps: [
       {
@@ -85,8 +85,8 @@ export const GO_BASICS_COURSE: ReadonlyArray<CourseLesson> = [
       en: '2. Atari & Capturing',
     },
     summary: {
-      pl: 'Gdy grupa ma tylko jeden oddech, znajduje się w Atari. Zamknij go, aby zbić kamień.',
-      en: 'When a group has only one liberty left, it is in Atari. Fill it to capture.',
+      pl: 'Ostatni oddech grupy to Atari — zamknij go, by zbić kamień.',
+      en: 'When one liberty remains (Atari), fill it to capture.',
     },
     steps: [
       {
@@ -134,8 +134,8 @@ export const GO_BASICS_COURSE: ReadonlyArray<CourseLesson> = [
       en: '3. No Suicide & The Ko Rule',
     },
     summary: {
-      pl: 'Dlaczego nie można zagrać w punkt bez oddechów (chyba że bijesz) i jak działa Ko.',
-      en: 'Why you cannot self-capture (unless capturing enemy stones) and how Ko prevents infinite loops.',
+      pl: 'Kiedy ruch bez oddechów jest legalny oraz na czym polega Ko.',
+      en: 'When zero-liberty captures are legal and how Ko works.',
     },
     steps: [
       {
@@ -165,8 +165,8 @@ export const GO_BASICS_COURSE: ReadonlyArray<CourseLesson> = [
       en: '4. Life & Death — Two True Eyes',
     },
     summary: {
-      pl: 'Grupa z dwoma osobnymi oczami jest nieśmiertelna — przeciwnik nigdy nie zdoła jej zbić.',
-      en: 'A group with two separate eyes is unconditionally alive and can never be captured.',
+      pl: 'Grupa z dwoma osobnymi oczami jest bezpieczna i nie do zbicia.',
+      en: 'A group with two separate eyes can never be captured.',
     },
     steps: [
       {
@@ -197,8 +197,8 @@ export const GO_BASICS_COURSE: ReadonlyArray<CourseLesson> = [
       en: '5. Territory, Komi & Scoring',
     },
     summary: {
-      pl: 'Domknij granicę terytorium, poznaj rekompensatę Komi (6.5 / 7.5) i fazę liczenia punktów.',
-      en: 'Seal your territory boundary, learn Komi compensation (6.5 / 7.5), and end-of-game scoring.',
+      pl: 'Domykanie granic, rekompensata Komi i obliczanie wyniku.',
+      en: 'Sealing borders, Komi compensation, and counting the score.',
     },
     steps: [
       {
@@ -228,8 +228,8 @@ export const GO_BASICS_COURSE: ReadonlyArray<CourseLesson> = [
       en: '6. First Tactics: Ladder & Net',
     },
     summary: {
-      pl: 'Złap uciekający kamień przeciwnika, zabierając mu drogę ucieczki w stronę środka.',
-      en: 'Trap an escaping enemy stone by cutting off its path toward the center.',
+      pl: 'Odetnij drogę ucieczki kamienia za pomocą sieci (Geta).',
+      en: 'Trap an escaping enemy stone with a clean net (Geta).',
     },
     steps: [
       {

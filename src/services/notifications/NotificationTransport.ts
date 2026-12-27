@@ -9,6 +9,7 @@ import {
   upsertNotificationSnapshot,
 } from '@/services/storage/sqlite';
 import { useSettingsStore } from '@/stores/settingsStore';
+import { useActiveGameStore } from '@/stores/activeGameStore';
 import { loadTokens } from '@/services/auth/tokenStorage';
 import i18n from '@/i18n';
 
@@ -254,6 +255,12 @@ export function attachForegroundNotificationBridge(): () => void {
   const onNotification = (payload: Record<string, unknown>) => {
     const type = typeof payload.type === 'string' ? payload.type : '';
     const gameId = typeof payload.game_id === 'number' ? payload.game_id : undefined;
+
+    // Suppress notifications for the exact game currently open on screen
+    const activeId = useActiveGameStore.getState().currentGameId;
+    if (gameId !== undefined && activeId === `ogs-${gameId}`) {
+      return;
+    }
 
     if (type === 'challenge' || type === 'gameOffer') {
       void notificationTransport.deliver({

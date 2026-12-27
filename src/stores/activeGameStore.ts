@@ -3,9 +3,11 @@ import { GoEngineAdapter } from '@/domain/go-engine/GoEngineAdapter';
 import {
   MonotonicClockEngine,
   type ClockSnapshot,
+  type OgsRawClockPayload,
 } from '@/domain/clock/MonotonicClockEngine';
 import type {
   BoardSnapshot,
+  GamePhase,
   GameSetupConfig,
   GoMoveErrorCode,
   ScoreSummary,
@@ -66,6 +68,19 @@ export interface ActiveGameStoreState {
   resignGame: (id: string, resigningColor: StoneColor) => void;
   togglePause: (id: string) => void;
   tickClock: (id: string) => void;
+  syncExternalClock: (
+    id: string,
+    payload: OgsRawClockPayload,
+    fallbackBlackId?: number,
+    clockDriftMs?: number,
+  ) => void;
+  applyExternalPhase: (
+    id: string,
+    phase: GamePhase,
+    outcome?: string,
+    winner?: StoneColor | 'tie',
+  ) => void;
+  syncExternalRemovedStones: (id: string, removedSgf: string) => void;
   setPendingOgsMove: (id: string, pending: boolean) => void;
   setOpponentFocus: (id: string, away: boolean, count: number) => void;
   clearError: (id: string) => void;
@@ -433,6 +448,78 @@ export const useActiveGameStore = create<ActiveGameStoreState>((set, get) => ({
     if (!existing) return;
     set((state) => ({
       sessions: { ...state.sessions, [id]: { ...existing, pendingOgsMove } },
+    }));
+  },
+
+  syncExternalClock: (id, payload, fallbackBlackId, clockDriftMs = 0) => {
+    const handles = runtimeMap.get(id);
+    const existing = get().sessions[id];
+    if (!handles || !existing) return;
+
+    const clockSnap = handles.clock.syncFromOgsWireClock(
+      payload,
+      fallbackBlackId,
+      clockDriftMs,
+    );
+
+    set((state) => ({
+      sessions: {
+        ...state.sessions,
+        [id]: { ...existing, clock: clockSnap },
+      },
+    }));
+  },
+
+  applyExternalPhase: (id, phase, outcome, winner) => {
+    const handles = runtimeMap.get(id);
+    const existing = get().sessions[id];
+    if (!handles || !existing) return;
+
+    if (phase !== 'play') {
+      handles.clock.pause();
+    } else {
+      handles.clock.resume();
+    }
+
+    const snapshot = handles.engine.applyExternalPhase(phase, outcome, winner);
+    const scorePreview =
+      phase === 'stone removal' ? handles.engine.computeScore() : existing.scorePreview;
+
+    set((state) => ({
+      sessions: {
+        ...state.sessions,
+        [id]: {
+          ...existing,
+          snapshot,
+          clock: handles.clock.getSnapshot(),
+          scorePreview,
+          fairPlay: evaluateFairPlayCapabilities({
+            source: existing.source,
+            phase,
+            ranked: existing.config.ranked ?? false,
+            disableAnalysis: existing.config.disableAnalysis ?? false,
+          }),
+        },
+      },
+    }));
+  },
+
+  syncExternalRemovedStones: (id, removedSgf) => {
+    const handles = runtimeMap.get(id);
+    const existing = get().sessions[id];
+    if (!handles || !existing) return;
+
+    const snapshot = handles.engine.setRemovedStonesFromString(removedSgf);
+    const scorePreview =
+      snapshot.phase === 'stone removal'
+        ? handles.engine.computeScore()
+        : existing.scorePreview;
+
+    set((state) => ({
+      sessions: {
+        ...state.sessions,
+        [id]: { ...existing, snapshot, scorePreview },
+      },
     }));
   },
 

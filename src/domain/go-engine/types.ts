@@ -65,6 +65,9 @@ export interface GameSetupConfig {
   initialPlayer?: StoneColor;
   moves?: Array<{ x: number; y: number }>;
   originalSgf?: string;
+  phase?: GamePhase;
+  winner?: StoneColor | 'tie';
+  outcome?: string;
   rengo?: boolean;
   rengoTeams?: {
     black: Array<{ id: number; username: string }>;

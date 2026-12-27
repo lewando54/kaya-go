@@ -32,6 +32,99 @@ const defaultMonotonicNow: MonotonicNowFn = () => {
   return Date.now();
 };
 
+export interface OgsRawClockPayload {
+  current_player?: number;
+  black_player_id?: number;
+  white_player_id?: number;
+  last_move?: number;
+  now?: number;
+  paused_since?: number;
+  stone_removal_mode?: boolean;
+  black_time?: unknown;
+  white_time?: unknown;
+  pause?: {
+    paused?: boolean;
+    paused_since?: number;
+  };
+}
+
+function parseOgsClockSide(
+  raw: unknown,
+  tc: JGOFTimeControl,
+): PlayerClockState {
+  if (tc.system === 'none' || raw === undefined || raw === null) {
+    return createInitialPlayerClock(tc);
+  }
+
+  // OGS SimpleClock sends a plain number (seconds remaining)
+  if (typeof raw === 'number') {
+    const ms = Math.max(0, raw * 1000);
+    return {
+      mainTimeMs: ms,
+      periodsLeft: 0,
+      periodTimeMs: 0,
+      movesLeft: 0,
+      blockTimeMs: 0,
+      expired: ms <= 0,
+    };
+  }
+
+  const obj = raw as Record<string, unknown>;
+
+  // Support both JGOFPlayerClock (main_time in ms) and OGS Wire ClockTime (thinking_time in sec)
+  const mainTimeMs =
+    typeof obj.thinking_time === 'number'
+      ? Math.max(0, obj.thinking_time * 1000)
+      : typeof obj.main_time === 'number'
+        ? Math.max(0, obj.main_time)
+        : 0;
+
+  const periodsLeft =
+    typeof obj.periods === 'number'
+      ? obj.periods
+      : typeof obj.periods_left === 'number'
+        ? obj.periods_left
+        : 0;
+
+  const periodTimeSec =
+    typeof obj.period_time_left === 'number'
+      ? obj.period_time_left
+      : typeof obj.period_time === 'number'
+        ? obj.period_time
+        : 0;
+  // OGS Wire sends seconds (< 10000 for periods), JGOF sends ms
+  const periodTimeMs =
+    typeof obj.thinking_time === 'number'
+      ? Math.max(0, periodTimeSec * 1000)
+      : Math.max(0, periodTimeSec);
+
+  const movesLeft = typeof obj.moves_left === 'number' ? obj.moves_left : 0;
+  const blockTimeMs =
+    typeof obj.block_time === 'number'
+      ? Math.max(0, obj.block_time * 1000)
+      : typeof obj.block_time_left === 'number'
+        ? Math.max(0, obj.block_time_left)
+        : 0;
+
+  let expired = false;
+  if (tc.system === 'byoyomi') {
+    expired = mainTimeMs <= 0 && periodsLeft <= 0;
+  } else if (tc.system === 'canadian') {
+    expired = mainTimeMs <= 0 && blockTimeMs <= 0;
+  } else {
+    expired = mainTimeMs <= 0;
+  }
+
+  return {
+    mainTimeMs,
+    periodsLeft,
+    periodTimeMs,
+    movesLeft,
+    blockTimeMs,
+    expired,
+  };
+}
+
 export function createInitialPlayerClock(tc: JGOFTimeControl): PlayerClockState {
   switch (tc.system) {
     case 'fischer':
@@ -203,7 +296,9 @@ export class MonotonicClockEngine {
   }
 
   /**
-   * Authoritative server sync for OGS games, accounting for network clock drift.
+   * Authoritative server sync for OGS games, supporting both JGOFPlayerClock
+   * and live OGS WebSocket `game/:id/clock` payloads (where times are in seconds
+   * and active elapsed time since `last_move` must be accounted for).
    */
   syncFromOgsClock(
     currentPlayer: StoneColor,
@@ -217,6 +312,43 @@ export class MonotonicClockEngine {
 
     this.clocks.black = this.fromJgofPlayerClock(blackClock);
     this.clocks.white = this.fromJgofPlayerClock(whiteClock);
+    return this.getSnapshot();
+  }
+
+  syncFromOgsWireClock(
+    payload: OgsRawClockPayload,
+    fallbackBlackId?: number,
+    clockDriftMs = 0,
+  ): ClockSnapshot {
+    const blackId = payload.black_player_id ?? fallbackBlackId;
+    const currentPlayer: StoneColor =
+      blackId !== undefined && payload.current_player === blackId
+        ? 'black'
+        : 'white';
+
+    const paused = Boolean(
+      payload.pause?.paused ||
+        payload.paused_since ||
+        payload.stone_removal_mode,
+    );
+
+    this.activeColor = currentPlayer;
+    this.paused = paused;
+    this.lastTickAt = this.nowFn();
+
+    this.clocks.black = parseOgsClockSide(payload.black_time, this.tc);
+    this.clocks.white = parseOgsClockSide(payload.white_time, this.tc);
+
+    // Deduct elapsed time since last_move on the active clock if unpaused
+    if (!paused && typeof payload.last_move === 'number' && payload.last_move > 0) {
+      const serverNow =
+        typeof payload.now === 'number' ? payload.now : Date.now() + clockDriftMs;
+      const elapsedMs = Math.max(0, serverNow - payload.last_move);
+      if (elapsedMs > 0) {
+        this.consumeTime(this.clocks[currentPlayer], elapsedMs);
+      }
+    }
+
     return this.getSnapshot();
   }
 

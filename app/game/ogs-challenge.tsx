@@ -140,9 +140,13 @@ export default function OgsChallengeScreen() {
         : await ogsApi.createOpenChallenge(payload);
 
       if (res.game) {
+        if (speed !== 'correspondence') {
+          ogsSocketClient.startChallengeKeepalive(res.challenge, res.game);
+          setTimeout(() => ogsSocketClient.stopChallengeKeepalive(), 30_000);
+        }
         router.replace(`/game/ogs-${res.game}`);
       } else {
-        setStatusMsg(`Challenge #${res.challenge} created on OGS.`);
+        setStatusMsg(t('setup.challengeCreated', { id: res.challenge }));
       }
     } catch (e) {
       setStatusMsg(e instanceof Error ? e.message : t('errors.unexpected'));

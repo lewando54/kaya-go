@@ -87,96 +87,121 @@ export function HistorySgfIcon({ size = 20, color }: IconProps) {
 }
 
 /**
- * Handcrafted subtle Go-board watermark motifs representing the core tactical
- * essence of each Go Fundamentals lesson — flat mineral tint, zero AI clutter.
+ * Clean, grid-aligned 44x44 mini Go-board diagrams depicting each lesson's exact concept.
+ * Symmetrical, never clipped, legible at a glance on both light and dark themes.
  */
-export function LessonMotifWatermark({
+export function LessonMiniDiagram({
   lessonId,
   color,
-  size = 76,
+  gridColor,
+  size = 44,
 }: {
   lessonId: string;
   color: string;
+  gridColor: string;
   size?: number;
 }) {
+  // Base 3x3 intersections at x/y = 10, 22, 34 inside 44x44 viewBox
+  const BaseGrid = () => (
+    <>
+      <Line x1={6} y1={10} x2={38} y2={10} stroke={gridColor} strokeWidth={1} />
+      <Line x1={6} y1={22} x2={38} y2={22} stroke={gridColor} strokeWidth={1} />
+      <Line x1={6} y1={34} x2={38} y2={34} stroke={gridColor} strokeWidth={1} />
+      <Line x1={10} y1={6} x2={10} y2={38} stroke={gridColor} strokeWidth={1} />
+      <Line x1={22} y1={6} x2={22} y2={38} stroke={gridColor} strokeWidth={1} />
+      <Line x1={34} y1={6} x2={34} y2={38} stroke={gridColor} strokeWidth={1} />
+    </>
+  );
+
   switch (lessonId) {
     case 'lesson-1-liberties':
-      // Center stone with 4 orthogonal liberty rings
+      // One stone in the center with 4 crisp liberty markers on its 4 neighbors
       return (
-        <Svg width={size} height={size} viewBox="0 0 64 64" fill="none">
-          <Line x1={12} y1={32} x2={52} y2={32} stroke={color} strokeWidth={1.5} opacity={0.45} />
-          <Line x1={32} y1={12} x2={32} y2={52} stroke={color} strokeWidth={1.5} opacity={0.45} />
-          <Circle cx={32} cy={32} r={8} fill={color} />
-          <Circle cx={32} cy={16} r={3.5} stroke={color} strokeWidth={2} />
-          <Circle cx={32} cy={48} r={3.5} stroke={color} strokeWidth={2} />
-          <Circle cx={16} cy={32} r={3.5} stroke={color} strokeWidth={2} />
-          <Circle cx={48} cy={32} r={3.5} stroke={color} strokeWidth={2} />
+        <Svg width={size} height={size} viewBox="0 0 44 44" fill="none">
+          <BaseGrid />
+          <Circle cx={22} cy={22} r={5} fill={color} />
+          <Circle cx={22} cy={10} r={2.6} fill="#FFFFFF" stroke={color} strokeWidth={1.6} />
+          <Circle cx={22} cy={34} r={2.6} fill="#FFFFFF" stroke={color} strokeWidth={1.6} />
+          <Circle cx={10} cy={22} r={2.6} fill="#FFFFFF" stroke={color} strokeWidth={1.6} />
+          <Circle cx={34} cy={22} r={2.6} fill="#FFFFFF" stroke={color} strokeWidth={1.6} />
         </Svg>
       );
 
     case 'lesson-2-atari':
-      // Surrounded stone in Atari with 1 remaining glowing-free liberty ring
+      // Surrounded white stone at (22,22) with 3 black stones + 1 target cross on its last liberty (34,22)
       return (
-        <Svg width={size} height={size} viewBox="0 0 64 64" fill="none">
-          <Circle cx={32} cy={32} r={7.5} stroke={color} strokeWidth={2.2} />
-          <Circle cx={32} cy={15} r={6.5} fill={color} />
-          <Circle cx={32} cy={49} r={6.5} fill={color} />
-          <Circle cx={15} cy={32} r={6.5} fill={color} />
-          <Circle cx={49} cy={32} r={5.5} stroke={color} strokeWidth={2} strokeDasharray="3 2.5" />
+        <Svg width={size} height={size} viewBox="0 0 44 44" fill="none">
+          <BaseGrid />
+          <Circle cx={22} cy={22} r={4.6} fill="#FFFFFF" stroke={color} strokeWidth={1.8} />
+          <Circle cx={22} cy={10} r={4.6} fill={color} />
+          <Circle cx={22} cy={34} r={4.6} fill={color} />
+          <Circle cx={10} cy={22} r={4.6} fill={color} />
+          <Circle cx={34} cy={22} r={2.8} fill={color} opacity={0.35} />
+          <Circle cx={34} cy={22} r={2.8} stroke={color} strokeWidth={1.5} />
         </Svg>
       );
 
     case 'lesson-3-ko':
-      // Classic symmetrical Ko diamond
+      // Textbook symmetric Ko shape aligned cleanly on grid
       return (
-        <Svg width={size} height={size} viewBox="0 0 64 64" fill="none">
-          <Circle cx={24} cy={16} r={6} fill={color} />
-          <Circle cx={12} cy={32} r={6} fill={color} />
-          <Circle cx={24} cy={48} r={6} fill={color} />
-          <Circle cx={40} cy={16} r={6} stroke={color} strokeWidth={2.2} />
-          <Circle cx={52} cy={32} r={6} stroke={color} strokeWidth={2.2} />
-          <Circle cx={40} cy={48} r={6} stroke={color} strokeWidth={2.2} />
-          <Circle cx={36} cy={32} r={5} fill={color} opacity={0.85} />
-          <Path d="M24 32h7" stroke={color} strokeWidth={2} strokeLinecap="round" />
+        <Svg width={size} height={size} viewBox="0 0 44 44" fill="none">
+          <BaseGrid />
+          <Circle cx={16} cy={11} r={4.2} fill={color} />
+          <Circle cx={16} cy={33} r={4.2} fill={color} />
+          <Circle cx={9} cy={22} r={4.2} fill={color} />
+          <Circle cx={28} cy={11} r={4.2} fill="#FFFFFF" stroke={color} strokeWidth={1.8} />
+          <Circle cx={28} cy={33} r={4.2} fill="#FFFFFF" stroke={color} strokeWidth={1.8} />
+          <Circle cx={35} cy={22} r={4.2} fill="#FFFFFF" stroke={color} strokeWidth={1.8} />
+          <Circle cx={22} cy={22} r={3.6} fill={color} />
         </Svg>
       );
 
     case 'lesson-4-two-eyes':
-      // Living group with two crisp separated eye rings
+      // Crisp living black wall across 3 rows leaving 2 clear separate eye intersections
       return (
-        <Svg width={size} height={size} viewBox="0 0 64 64" fill="none">
-          <Rect x={8} y={14} width={48} height={36} rx={12} stroke={color} strokeWidth={3} />
-          <Circle cx={22} cy={32} r={6.5} stroke={color} strokeWidth={2.2} />
-          <Circle cx={42} cy={32} r={6.5} stroke={color} strokeWidth={2.2} />
-          <Circle cx={32} cy={32} r={4.5} fill={color} />
+        <Svg width={size} height={size} viewBox="0 0 44 44" fill="none">
+          <Line x1={6} y1={14} x2={38} y2={14} stroke={gridColor} strokeWidth={1} />
+          <Line x1={6} y1={28} x2={38} y2={28} stroke={gridColor} strokeWidth={1} />
+          <Line x1={11} y1={6} x2={11} y2={38} stroke={gridColor} strokeWidth={1} />
+          <Line x1={22} y1={6} x2={22} y2={38} stroke={gridColor} strokeWidth={1} />
+          <Line x1={33} y1={6} x2={33} y2={38} stroke={gridColor} strokeWidth={1} />
+          {/* Stones surrounding two eyes at (11,14) and (33,14) */}
+          <Circle cx={22} cy={14} r={4.5} fill={color} />
+          <Circle cx={11} cy={28} r={4.5} fill={color} />
+          <Circle cx={22} cy={28} r={4.5} fill={color} />
+          <Circle cx={33} cy={28} r={4.5} fill={color} />
+          {/* Two clean eye rings */}
+          <Circle cx={11} cy={14} r={3} stroke={color} strokeWidth={1.6} />
+          <Circle cx={33} cy={14} r={3} stroke={color} strokeWidth={1.6} />
         </Svg>
       );
 
     case 'lesson-5-scoring':
-      // Territory grid with marked black/white territory squares
+      // Split territory diagram: solid black territory squares on left, white squares on right
       return (
-        <Svg width={size} height={size} viewBox="0 0 64 64" fill="none">
-          <Line x1={12} y1={16} x2={52} y2={16} stroke={color} strokeWidth={1.4} opacity={0.5} />
-          <Line x1={12} y1={32} x2={52} y2={32} stroke={color} strokeWidth={1.4} opacity={0.5} />
-          <Line x1={12} y1={48} x2={52} y2={48} stroke={color} strokeWidth={1.4} opacity={0.5} />
-          <Line x1={32} y1={10} x2={32} y2={54} stroke={color} strokeWidth={2.5} />
-          <Rect x={14} y={18} width={10} height={10} rx={2} fill={color} />
-          <Rect x={14} y={35} width={10} height={10} rx={2} fill={color} opacity={0.65} />
-          <Rect x={40} y={18} width={10} height={10} rx={2} stroke={color} strokeWidth={2} />
-          <Rect x={40} y={35} width={10} height={10} rx={2} stroke={color} strokeWidth={2} />
+        <Svg width={size} height={size} viewBox="0 0 44 44" fill="none">
+          <BaseGrid />
+          <Line x1={22} y1={6} x2={22} y2={38} stroke={color} strokeWidth={2.2} />
+          <Rect x={7.5} y={7.5} width={5} height={5} rx={1} fill={color} />
+          <Rect x={7.5} y={19.5} width={5} height={5} rx={1} fill={color} />
+          <Rect x={7.5} y={31.5} width={5} height={5} rx={1} fill={color} />
+          <Rect x={31.5} y={7.5} width={5} height={5} rx={1} fill="#FFFFFF" stroke={color} strokeWidth={1.6} />
+          <Rect x={31.5} y={19.5} width={5} height={5} rx={1} fill="#FFFFFF" stroke={color} strokeWidth={1.6} />
+          <Rect x={31.5} y={31.5} width={5} height={5} rx={1} fill="#FFFFFF" stroke={color} strokeWidth={1.6} />
         </Svg>
       );
 
     case 'lesson-6-tactics':
     default:
-      // Diagonal Geta (net) tactical enclosure
+      // Clean Geta (net) capturing the center white stone
       return (
-        <Svg width={size} height={size} viewBox="0 0 64 64" fill="none">
-          <Circle cx={26} cy={36} r={7} stroke={color} strokeWidth={2.2} />
-          <Circle cx={14} cy={36} r={6} fill={color} />
-          <Circle cx={26} cy={22} r={6} fill={color} />
-          <Circle cx={42} cy={28} r={6} fill={color} />
-          <Circle cx={38} cy={46} r={6} fill={color} opacity={0.7} />
+        <Svg width={size} height={size} viewBox="0 0 44 44" fill="none">
+          <BaseGrid />
+          <Circle cx={22} cy={22} r={4.5} fill="#FFFFFF" stroke={color} strokeWidth={1.8} />
+          <Circle cx={10} cy={22} r={4.5} fill={color} />
+          <Circle cx={22} cy={10} r={4.5} fill={color} />
+          <Circle cx={34} cy={34} r={4.5} fill={color} />
+          <Circle cx={34} cy={34} r={2} fill="#FFFFFF" />
         </Svg>
       );
   }

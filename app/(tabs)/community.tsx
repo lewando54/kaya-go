@@ -13,6 +13,7 @@ import { SurfaceCard } from '@/components/ui/SurfaceCard';
 import { NativeButton } from '@/components/ui/NativeButton';
 import { StatusBanner } from '@/components/ui/StatusBanner';
 import { useAuthStore } from '@/stores/authStore';
+import { useSocketStore } from '@/stores/socketStore';
 import {
   useAcceptOgsChallengeMutation,
   useChallengePlayerMutation,
@@ -81,6 +82,8 @@ export default function CommunityScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ section?: string }>();
   const authStatus = useAuthStore((s) => s.status);
+  const onlineBotIds = useSocketStore((s) => s.onlineBotIds);
+  const onlineBotSet = useMemo(() => new Set(onlineBotIds), [onlineBotIds]);
 
   const initialSection: CommunitySection =
     params.section && VALID_SECTIONS.has(params.section)
@@ -181,9 +184,11 @@ export default function CommunityScreen() {
         },
       });
       if (res.game) {
+        ogsSocketClient.startChallengeKeepalive(res.challenge, res.game);
+        setTimeout(() => ogsSocketClient.stopChallengeKeepalive(), 10_000);
         router.push(`/game/ogs-${res.game}`);
       } else {
-        setFeedback(`Challenge sent to ${botName}`);
+        setFeedback(t('community.botChallengeSent', { bot: botName }));
       }
     } catch (e) {
       setFeedback(e instanceof Error ? e.message : t('errors.unexpected'));
@@ -352,7 +357,11 @@ export default function CommunityScreen() {
                                 <Text style={styles.cardTitle} numberOfLines={1}>
                                   {bot.username}
                                 </Text>
-                                <Text style={styles.cardSub}>AI · 9×9 Live</Text>
+                                <Text style={styles.cardSub}>
+                                  {onlineBotSet.has(bot.id)
+                                    ? `● ${t('common.online')} · 9×9 Live`
+                                    : 'AI · 9×9 Live'}
+                                </Text>
                               </View>
                             </View>
                             <NativeButton

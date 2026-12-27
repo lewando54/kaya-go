@@ -1,5 +1,11 @@
-import { diffOgsOverviewForNotifications } from '../NotificationTransport';
+import * as Notifications from 'expo-notifications';
+import {
+  attachForegroundNotificationBridge,
+  diffOgsOverviewForNotifications,
+} from '../NotificationTransport';
 import type { OgsOverviewResponse } from '@/services/api/ogsApi';
+import { ogsSocketClient } from '@/services/ogs-socket/OgsSocketClient';
+import { useActiveGameStore } from '@/stores/activeGameStore';
 import { initI18n } from '@/i18n';
 
 initI18n('en');
@@ -74,5 +80,34 @@ describe('NotificationTransport diff engine', () => {
     const snapshotMap = new Map(first.map((a) => [a.entityKey, a.nextHash]));
     const second = diffOgsOverviewForNotifications(sampleOverview, 10, snapshotMap);
     expect(second).toHaveLength(0);
+  });
+
+  it('suppresses foreground notifications for the exact game currently open on screen', async () => {
+    const scheduleSpy = Notifications.scheduleNotificationAsync as jest.Mock;
+    scheduleSpy.mockClear();
+
+    const detach = attachForegroundNotificationBridge();
+    useActiveGameStore.getState().setCurrentGameId('ogs-1001');
+
+    // Notification for the game user is actively watching -> MUST be suppressed
+    ogsSocketClient.emit('notification', {
+      type: 'yourMove',
+      game_id: 1001,
+      name: 'Ranked 9x9',
+    });
+    await new Promise((r) => setTimeout(r, 10));
+    expect(scheduleSpy).not.toHaveBeenCalled();
+
+    // Notification for a DIFFERENT game -> MUST be delivered
+    ogsSocketClient.emit('notification', {
+      type: 'yourMove',
+      game_id: 2002,
+      name: 'Other game',
+    });
+    await new Promise((r) => setTimeout(r, 10));
+    expect(scheduleSpy).toHaveBeenCalledTimes(1);
+
+    useActiveGameStore.getState().setCurrentGameId(null);
+    detach();
   });
 });

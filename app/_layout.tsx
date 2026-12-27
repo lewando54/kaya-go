@@ -104,10 +104,11 @@ export default function RootLayout() {
               headerStyle: { backgroundColor: theme.colors.background },
               headerTintColor: theme.colors.textPrimary,
               headerShadowVisible: false,
+              headerBackButtonDisplayMode: 'minimal',
               contentStyle: { backgroundColor: theme.colors.background },
             }}
           >
-            <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+            <Stack.Screen name="(tabs)" options={{ headerShown: false, title: '' }} />
             <Stack.Screen name="game/local-setup" options={{ title: '' }} />
             <Stack.Screen name="game/p2p-setup" options={{ title: '' }} />
             <Stack.Screen name="game/ogs-challenge" options={{ title: '' }} />

@@ -139,6 +139,20 @@ export class GoEngineAdapter {
         }
       }
     }
+
+    if (config.phase) {
+      this.engine.phase = config.phase;
+    }
+    if (config.winner) {
+      this.manualWinner = config.winner;
+      if (config.winner !== 'tie') {
+        this.engine.winner = config.winner;
+      }
+    }
+    if (config.outcome) {
+      this.manualOutcome = config.outcome;
+      this.engine.outcome = config.outcome;
+    }
   }
 
   private createFreshEngine(): GobanEngine {
@@ -192,6 +206,29 @@ export class GoEngineAdapter {
 
   get moves(): ReadonlyArray<MoveRecord> {
     return this.moveHistory;
+  }
+
+  canCancelGame(): boolean {
+    return this.engine.gameCanBeCancelled();
+  }
+
+  applyExternalPhase(
+    phase: GamePhase,
+    outcome?: string,
+    winner?: StoneColor | 'tie',
+  ): BoardSnapshot {
+    this.engine.phase = phase;
+    if (outcome !== undefined) {
+      this.manualOutcome = outcome;
+      this.engine.outcome = outcome;
+    }
+    if (winner !== undefined) {
+      this.manualWinner = winner;
+      if (winner !== 'tie') {
+        this.engine.winner = winner;
+      }
+    }
+    return this.getSnapshot();
   }
 
   playMove(x: number, y: number): MoveResult {

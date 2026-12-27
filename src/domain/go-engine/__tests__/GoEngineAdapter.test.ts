@@ -226,5 +226,21 @@ describe('GoEngineAdapter', () => {
     expect(timedOut.outcome).toBe('W+T');
     expect(engine.undoLastMove()).toBe(false);
     expect(engine.pass().ok).toBe(false);
+
+    // Cancel detection + external OGS phase/outcome hydration
+    const fresh = new GoEngineAdapter(
+      makeConfig({ phase: 'play', outcome: undefined }),
+    );
+    expect(fresh.canCancelGame()).toBe(true);
+    const cancelled = fresh.applyExternalPhase('finished', 'Cancellation', 'white');
+    expect(cancelled.phase).toBe('finished');
+    expect(cancelled.outcome).toBe('Cancellation');
+    expect(cancelled.winner).toBe('white');
+
+    const hydratedFinished = new GoEngineAdapter(
+      makeConfig({ phase: 'finished', outcome: 'B+R', winner: 'black' }),
+    );
+    expect(hydratedFinished.phase).toBe('finished');
+    expect(hydratedFinished.getSnapshot().outcome).toBe('B+R');
   });
 });

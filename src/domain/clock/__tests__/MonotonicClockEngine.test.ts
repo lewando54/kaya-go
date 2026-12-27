@@ -154,4 +154,57 @@ describe('MonotonicClockEngine', () => {
 
     expect(formatDurationMs(3_665_000)).toBe('1:01:05');
   });
+
+  it('parses real OGS wire GameClock payloads (seconds + elapsed time since last_move)', () => {
+    const clock = new MonotonicClockEngine(CLOCK_PRESETS.live_byoyomi, 'black', () => 0);
+    const snap = clock.syncFromOgsWireClock(
+      {
+        black_player_id: 100,
+        white_player_id: 200,
+        current_player: 100,
+        last_move: 1_000_000,
+        now: 1_005_000, // 5s elapsed since last move
+        black_time: { thinking_time: 600, periods: 5, period_time: 30 },
+        white_time: { thinking_time: 580, periods: 5, period_time: 30 },
+      },
+      100,
+      0,
+    );
+
+    expect(snap.paused).toBe(false);
+    expect(snap.activeColor).toBe('black');
+    expect(snap.black.mainTimeMs).toBe(595_000); // 600s - 5s elapsed
+    expect(snap.white.mainTimeMs).toBe(580_000);
+    expect(snap.black.periodsLeft).toBe(5);
+    expect(snap.black.periodTimeMs).toBe(30_000);
+
+    // Simple clock (plain numeric seconds) + paused state
+    const simpleClock = new MonotonicClockEngine(
+      { system: 'simple', speed: 'live', per_move: 30 },
+      'black',
+      () => 0,
+    );
+    const simpleSnap = simpleClock.syncFromOgsWireClock({
+      black_player_id: 1,
+      current_player: 2,
+      black_time: 20,
+      white_time: 15,
+      pause: { paused: true },
+    });
+    expect(simpleSnap.paused).toBe(true);
+    expect(simpleSnap.activeColor).toBe('white');
+    expect(simpleSnap.black.mainTimeMs).toBe(20_000);
+    expect(simpleSnap.white.mainTimeMs).toBe(15_000);
+
+    // Canadian wire clock (seconds)
+    const canClock = new MonotonicClockEngine(CLOCK_PRESETS.live_canadian, 'black', () => 0);
+    const canSnap = canClock.syncFromOgsWireClock({
+      black_player_id: 1,
+      current_player: 1,
+      black_time: { thinking_time: 0, moves_left: 12, block_time: 120 },
+      white_time: { thinking_time: 100, moves_left: 25, block_time: 300 },
+    });
+    expect(canSnap.black.movesLeft).toBe(12);
+    expect(canSnap.black.blockTimeMs).toBe(120_000);
+  });
 });
