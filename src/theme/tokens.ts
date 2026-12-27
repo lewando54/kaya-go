@@ -1,0 +1,134 @@
+import { Platform } from 'react-native';
+
+export const spacing = {
+  xxs: 4,
+  xs: 8,
+  sm: 12,
+  md: 16,
+  lg: 24,
+  xl: 32,
+  xxl: 48,
+} as const;
+
+export const radius = {
+  sm: 6,
+  md: 10,
+  lg: 14,
+  pill: 999,
+} as const;
+
+export const typography = {
+  fontFamily: {
+    regular: Platform.select({ ios: 'System', android: 'Roboto', default: 'System' }),
+    mono: Platform.select({ ios: 'Menlo', android: 'monospace', default: 'monospace' }),
+  },
+  size: {
+    xs: 12,
+    sm: 14,
+    md: 16,
+    lg: 20,
+    xl: 26,
+    xxl: 32,
+  },
+  lineHeight: {
+    xs: 16,
+    sm: 20,
+    md: 22,
+    lg: 26,
+    xl: 32,
+    xxl: 38,
+  },
+} as const;
+
+export const boardPalette = {
+  kayaBase: '#DDB77A',
+  kayaGrainDark: '#CCA362',
+  kayaGrainLight: '#E6C68E',
+  kayaBorder: '#9A7844',
+  gridLine: '#2C2217',
+  starPoint: '#2C2217',
+  coordinateText: '#5A462B',
+  blackStone: '#1B1D20',
+  blackStoneHighlight: '#363A40',
+  whiteStone: '#F4F1EA',
+  whiteStoneEdge: '#D5CFC3',
+  stoneShadow: 'rgba(18, 14, 9, 0.28)',
+  lastMoveOnBlack: '#F4F1EA',
+  lastMoveOnWhite: '#1B1D20',
+  territoryBlack: 'rgba(27, 29, 32, 0.52)',
+  territoryWhite: 'rgba(244, 241, 234, 0.68)',
+  deadMarker: '#B83B2A',
+  ghostBlack: 'rgba(27, 29, 32, 0.42)',
+  ghostWhite: 'rgba(244, 241, 234, 0.56)',
+} as const;
+
+/**
+ * Light theme inspired by Japanese Washi paper, ink (Sumi), and Hanko vermilion seal.
+ * Deliberately flat, crisp, high-contrast — zero AI gradients or neon accents.
+ */
+export const washiLightTheme = {
+  colors: {
+    background: '#F7F4EE',
+    surface: '#FFFFFF',
+    surfaceSecondary: '#EFEAE0',
+    border: '#E2DBCD',
+    borderStrong: '#C8BFA9',
+    textPrimary: '#1A1917',
+    textSecondary: '#5F5B53',
+    textMuted: '#8B867C',
+    accent: '#B83B2A',
+    accentMuted: '#F5E4E1',
+    onAccent: '#FFFFFF',
+    success: '#2E6F4E',
+    successMuted: '#E2F0E8',
+    warning: '#A65E0B',
+    warningMuted: '#F7ECD9',
+    danger: '#B3261E',
+    dangerMuted: '#F6E2E0',
+    blackBadge: '#1B1D20',
+    whiteBadge: '#F4F1EA',
+  },
+  board: boardPalette,
+  spacing,
+  radius,
+  typography,
+} as const;
+
+/**
+ * Dark theme inspired by Go slate stones and matte charcoal.
+ */
+export const slateDarkTheme = {
+  colors: {
+    background: '#141618',
+    surface: '#1C1F22',
+    surfaceSecondary: '#25292E',
+    border: '#2E3339',
+    borderStrong: '#444B54',
+    textPrimary: '#F2EFE9',
+    textSecondary: '#A8A39A',
+    textMuted: '#75716A',
+    accent: '#D65745',
+    accentMuted: '#341D1A',
+    onAccent: '#FFFFFF',
+    success: '#4EA378',
+    successMuted: '#1B3025',
+    warning: '#D98E2B',
+    warningMuted: '#332614',
+    danger: '#E05A4F',
+    dangerMuted: '#361C1A',
+    blackBadge: '#0E1012',
+    whiteBadge: '#E9E5DC',
+  },
+  board: boardPalette,
+  spacing,
+  radius,
+  typography,
+} as const;
+
+export const breakpoints = {
+  xs: 0,
+  sm: 360,
+  md: 600,
+  lg: 840,
+  xl: 1200,
+} as const;

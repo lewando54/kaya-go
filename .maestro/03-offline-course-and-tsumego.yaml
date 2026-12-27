@@ -1,0 +1,12 @@
+appId: com.kaya.go.staging
+---
+- launchApp
+- tapOn: "Nauka"
+- assertVisible:
+    id: learn-screen
+- tapOn:
+    id: course-lesson-1-liberties
+- back
+- tapOn:
+    id: tsumego-starter-pack
+- back

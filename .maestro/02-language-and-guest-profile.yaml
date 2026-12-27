@@ -1,0 +1,14 @@
+appId: com.kaya.go.staging
+---
+- launchApp
+- assertVisible:
+    id: play-home-screen
+- tapOn: "Profil"
+- assertVisible:
+    id: profile-screen
+- tapOn:
+    id: lang-en
+- assertVisible: "Guest Mode Active"
+- tapOn:
+    id: lang-pl
+- assertVisible: "Aktywny Tryb Gościa"

@@ -1,0 +1,89 @@
+name: CD — main (Production)
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      build_native:
+        description: Trigger EAS Production Native Build (uses Free Tier quota)
+        required: false
+        default: false
+        type: boolean
+      platform:
+        description: Target platform for EAS native build
+        required: false
+        default: all
+        type: choice
+        options:
+          - all
+          - android
+          - ios
+
+concurrency:
+  group: cd-main-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release-gates:
+    name: Full Production Verification
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --legacy-peer-deps
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run i18n:check
+      - run: npm run test:coverage
+
+  ota-update:
+    name: Publish Free EAS OTA Update (JS Bundle)
+    needs: release-gates
+    if: github.ref == 'refs/heads/main' && secrets.EXPO_TOKEN != ''
+    runs-on: ubuntu-latest
+    env:
+      APP_ENV: prod
+      EXPO_PUBLIC_OGS_CLIENT_ID: ${{ secrets.OGS_PROD_CLIENT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+      - run: npm ci --legacy-peer-deps
+      - run: eas update --branch production --auto --non-interactive
+
+  native-release-build:
+    name: EAS Production Native Build (Tag / Manual)
+    needs: release-gates
+    if: >
+      secrets.EXPO_TOKEN != '' && (
+        startsWith(github.ref, 'refs/tags/v') ||
+        (github.event_name == 'workflow_dispatch' && inputs.build_native == true)
+      )
+    runs-on: ubuntu-latest
+    env:
+      APP_ENV: prod
+      EXPO_PUBLIC_OGS_CLIENT_ID: ${{ secrets.OGS_PROD_CLIENT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+      - run: npm ci --legacy-peer-deps
+      - name: Trigger EAS Production Build
+        run: eas build --profile production --platform ${{ inputs.platform || 'all' }} --non-interactive --no-wait

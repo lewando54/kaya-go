@@ -1,0 +1,94 @@
+name: CI — staging
+
+on:
+  pull_request:
+    branches: [staging]
+  push:
+    branches: [staging]
+  workflow_dispatch:
+    inputs:
+      trigger_eas_preview:
+        description: Trigger EAS staging build (uses free tier quota)
+        required: false
+        default: false
+        type: boolean
+
+concurrency:
+  group: ci-staging-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Quality Gates & Jest
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --legacy-peer-deps
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run i18n:check
+      - run: npm run test:coverage
+
+  android-build-and-maestro:
+    name: Android Staging APK & Maestro E2E
+    needs: verify
+    runs-on: ubuntu-latest
+    env:
+      APP_ENV: staging
+      EXPO_PUBLIC_OGS_CLIENT_ID: ${{ secrets.OGS_BETA_CLIENT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: 17
+      - name: Install dependencies
+        run: npm ci --legacy-peer-deps
+      - name: Prebuild Android native project (staging)
+        run: npx expo prebuild --platform android --clean --no-install
+      - name: Build Android Staging Debug APK (free Linux runner)
+        working-directory: android
+        run: ./gradlew assembleDebug --no-daemon
+      - name: Upload Staging APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: kaya-staging-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 14
+      - name: Run Maestro E2E on Android Emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          profile: pixel_6
+          script: |
+            curl -Ls "https://get.maestro.mobile.dev" | bash
+            export PATH="$PATH:$HOME/.maestro/bin"
+            adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+            maestro test .maestro/
+
+  eas-staging-preview:
+    name: Optional EAS Staging Build (Free Tier)
+    needs: verify
+    if: github.event_name == 'workflow_dispatch' && inputs.trigger_eas_preview == true
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+      - run: npm ci --legacy-peer-deps
+      - run: eas build --profile staging --platform android --non-interactive --no-wait

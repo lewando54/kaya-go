@@ -1,0 +1,25 @@
+appId: com.kaya.go.staging
+---
+- launchApp
+- assertVisible:
+    id: play-home-screen
+- tapOn:
+    id: action-local-game
+- assertVisible:
+    id: local-setup-screen
+- tapOn:
+    id: size-9
+- tapOn:
+    id: btn-start-local-game
+- assertVisible:
+    id: active-game-screen
+- tapOn:
+    id: btn-pass
+- tapOn:
+    id: btn-pass
+- assertVisible:
+    id: btn-accept-score
+- tapOn:
+    id: btn-accept-score
+- assertVisible:
+    id: game-over-card

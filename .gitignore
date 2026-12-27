@@ -1,0 +1,36 @@
+# Dependencies
+node_modules/
+
+# Expo
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+
+# Native prebuild directories (generated via expo prebuild / CNG)
+/ios
+/android
+
+# Metro
+.metro-health-check*
+
+# Debug
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+
+# macOS
+.DS_Store
+*.pem
+
+# Environment secrets
+.env
+.env.local
+.env.*.local
+
+# Testing & coverage
+coverage/
+.maestro-output/
+
+# TypeScript
+*.tsbuildinfo
