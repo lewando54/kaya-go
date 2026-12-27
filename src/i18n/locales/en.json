@@ -212,6 +212,7 @@
     "taskLabel": "Task",
     "prevStep": "Back",
     "continueStep": "Got it, continue",
+    "playMovePrompt": "Play your move",
     "legendLiberty": "Liberty",
     "legendAtari": "Atari (1 liberty)",
     "legendTarget": "Target move",

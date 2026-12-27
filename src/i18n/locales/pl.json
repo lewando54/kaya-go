@@ -212,6 +212,7 @@
     "taskLabel": "Zadanie",
     "prevStep": "Wstecz",
     "continueStep": "Rozumiem, dalej",
+    "playMovePrompt": "Wykonaj ruch",
     "legendLiberty": "Oddech",
     "legendAtari": "Atari (1 oddech)",
     "legendTarget": "Cel ruchu",
