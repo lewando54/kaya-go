@@ -4,6 +4,7 @@
   "private": true,
   "main": "expo-router/entry",
   "scripts": {
+    "postinstall": "node scripts/patch-expo-jsi.mjs",
     "start": "APP_ENV=dev expo start --dev-client",
     "start:staging": "APP_ENV=staging expo start --dev-client",
     "start:prod": "APP_ENV=prod expo start --dev-client",

@@ -14,6 +14,7 @@ export default tseslint.config(
       'babel.config.js',
       'metro.config.js',
       'jest.config.js',
+      'scripts/patch-expo-jsi.mjs',
     ],
   },
   js.configs.recommended,
