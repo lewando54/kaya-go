@@ -1,4 +1,4 @@
-import type { JGOFTimeControl, MoveTreeJson } from 'goban-engine';
+import type { JGOFAIReview, JGOFTimeControl, MoveTreeJson } from 'goban-engine';
 import type { Ruleset, StandardBoardSize } from '@/domain/go-engine/types';
 import { ogsAxios } from './ogsAxios';
 
@@ -37,6 +37,27 @@ export interface OgsActiveGameItem {
     clock?: {
       current_player: number;
     };
+  };
+}
+
+export interface OgsGameDetailResponse extends OgsActiveGameItem {
+  gamedata?: {
+    width?: number;
+    height?: number;
+    rules?: Ruleset;
+    handicap?: number;
+    komi?: number;
+    phase?: 'play' | 'stone removal' | 'finished';
+    outcome?: string;
+    initial_player?: 'black' | 'white';
+    initial_state?: { black?: string; white?: string };
+    moves?: Array<[number, number, ...unknown[]] | string>;
+    time_control?: JGOFTimeControl;
+    players?: {
+      black?: { id?: number; username?: string };
+      white?: { id?: number; username?: string };
+    };
+    ai_reviews?: Record<string, JGOFAIReview>;
   };
 }
 
@@ -190,6 +211,26 @@ export const ogsApi = {
       `/api/v1/players/${playerId}/games/?${filter}&ordering=-ended&page_size=30`,
     );
     return data.results;
+  },
+
+  async fetchGameDetail(gameId: number): Promise<OgsGameDetailResponse> {
+    const { data } = await ogsAxios.get<OgsGameDetailResponse>(
+      `/api/v1/games/${gameId}`,
+    );
+    return data;
+  },
+
+  async fetchGameAiReviews(gameId: number): Promise<JGOFAIReview[]> {
+    try {
+      const { data } = await ogsAxios.get<
+        JGOFAIReview[] | PaginatedResponse<JGOFAIReview>
+      >(`/api/v1/games/${gameId}/ai_reviews/`);
+      if (Array.isArray(data)) return data;
+      if (data && Array.isArray(data.results)) return data.results;
+      return [];
+    } catch {
+      return [];
+    }
   },
 
   async fetchGameSgf(gameId: number): Promise<string> {

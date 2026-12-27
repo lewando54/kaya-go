@@ -467,10 +467,34 @@ export class GoEngineAdapter {
     return this.getSnapshot();
   }
 
+  get totalMoves(): number {
+    return this.moveHistory.length;
+  }
+
+  getRawEngine(): GobanEngine {
+    return this.engine;
+  }
+
+  isOnVariationBranch(): boolean {
+    return Boolean(this.engine.cur_move && !this.engine.cur_move.trunk);
+  }
+
   // ---- Post-game SGF review & variation navigation ----
 
   jumpToMoveNumber(moveNumber: number): BoardSnapshot {
-    this.engine.jumpToOfficialMoveNumber(moveNumber);
+    const clamped = Math.max(0, Math.min(this.moveHistory.length, moveNumber));
+    this.engine.jumpToOfficialMoveNumber(clamped);
+    return this.getSnapshot();
+  }
+
+  returnToTrunk(): BoardSnapshot {
+    let node = this.engine.cur_move;
+    while (node && !node.trunk && node.parent) {
+      node = node.parent;
+    }
+    if (node) {
+      this.engine.jumpTo(node);
+    }
     return this.getSnapshot();
   }
 
@@ -509,7 +533,7 @@ export class GoEngineAdapter {
           x,
           y,
           color: mover,
-          moveNumber: this.engine.getCurrentMoveNumber(),
+          moveNumber: this.engine.cur_move?.move_number ?? 0,
           isPass: false,
           pretty: toPrettyCoord(x, y, this.engine.height),
         },
@@ -589,8 +613,9 @@ export class GoEngineAdapter {
     }
 
     const cur = this.engine.cur_move;
+    const currentMoveNumber = cur?.move_number ?? 0;
     const lastMove: Coord | null =
-      cur && cur.move_number > 0 && cur.x >= 0 && cur.y >= 0
+      cur && currentMoveNumber > 0 && cur.x >= 0 && cur.y >= 0
         ? { x: cur.x, y: cur.y }
         : null;
 
@@ -603,7 +628,7 @@ export class GoEngineAdapter {
     for (let i = 0; i < cells.length; i += 1) {
       boardStr += String(cells[i]);
     }
-    const canonicalState = `${w}x${h}|${this.engine.rules}|${turn}|${this.engine.getCurrentMoveNumber()}|${blackPrisoners}:${whitePrisoners}|${boardStr}`;
+    const canonicalState = `${w}x${h}|${this.engine.rules}|${turn}|${currentMoveNumber}|${blackPrisoners}:${whitePrisoners}|${boardStr}`;
 
     return {
       width: w,
@@ -613,7 +638,7 @@ export class GoEngineAdapter {
       territoryMask,
       turn,
       phase: this.engine.phase,
-      moveNumber: this.engine.getCurrentMoveNumber(),
+      moveNumber: currentMoveNumber,
       lastMove,
       blackPrisoners,
       whitePrisoners,
