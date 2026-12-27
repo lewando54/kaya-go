@@ -40,6 +40,8 @@ export interface OgsSocketEvents {
   activeGame: (payload: Record<string, unknown>) => void;
   seekgraphGlobal: (payload: unknown) => void;
   globalChatMessage: (payload: Record<string, unknown>) => void;
+  automatchStart: (payload: { uuid: string; gameId: number }) => void;
+  automatchCancel: (payload: { uuid: string | null }) => void;
   error: (err: Error) => void;
 }
 
@@ -142,6 +144,22 @@ export class OgsSocketClient extends EventEmitter<OgsSocketEvents> {
 
     socket.on('chat-message', (payload: Record<string, unknown>) => {
       this.emit('globalChatMessage', payload);
+    });
+
+    socket.on(
+      'automatch/start',
+      (payload: { uuid?: string; game_id?: number }) => {
+        if (typeof payload?.game_id === 'number') {
+          this.emit('automatchStart', {
+            uuid: payload.uuid ?? '',
+            gameId: payload.game_id,
+          });
+        }
+      },
+    );
+
+    socket.on('automatch/cancel', (payload: { uuid?: string | null }) => {
+      this.emit('automatchCancel', { uuid: payload?.uuid ?? null });
     });
   }
 

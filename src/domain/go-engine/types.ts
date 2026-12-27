@@ -48,8 +48,8 @@ export interface MoveRecord {
 
 export interface GameSetupConfig {
   id: string;
-  width: SupportedBoardSize;
-  height: SupportedBoardSize;
+  width: number;
+  height: number;
   rules: Ruleset;
   handicap: number;
   komi?: number;

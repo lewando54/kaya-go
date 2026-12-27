@@ -86,18 +86,31 @@ export interface OgsPuzzleCollectionItem {
   owner?: { username: string };
 }
 
+export interface OgsPuzzleSummaryItem {
+  id: number;
+  name: string;
+  created?: string;
+  modified?: string;
+}
+
 export interface OgsPuzzleApiItem {
   id: number;
   name: string;
-  collection: number;
-  puzzle_rank?: number;
+  rank?: number;
+  width?: number;
+  height?: number;
+  collection?: number | { id: number; name?: string };
+  puzzle_rank?: number | string;
   puzzle_description?: string;
-  puzzle: {
-    width: number;
-    height: number;
-    initial_player: 'black' | 'white';
-    initial_state: { black?: string; white?: string };
-    move_tree: MoveTreeJson;
+  puzzle?: {
+    width?: number;
+    height?: number;
+    initial_player?: 'black' | 'white';
+    initial_state?: { black?: string; white?: string };
+    move_tree?: MoveTreeJson;
+    puzzle_rank?: number | string;
+    puzzle_description?: string;
+    puzzle_collection?: number;
   };
 }
 
@@ -220,7 +233,7 @@ export const ogsApi = {
 
   async fetchOgsBots(): Promise<OgsPlayerSummary[]> {
     const { data } = await ogsAxios.get<PaginatedResponse<OgsPlayerSummary>>(
-      '/api/v1/players/?is_bot=true&ordering=-ranking&page_size=50',
+      '/api/v1/players/?is_bot=true&page_size=100',
     );
     return data.results;
   },
@@ -245,11 +258,18 @@ export const ogsApi = {
     return data.results;
   },
 
-  async fetchPuzzlesInCollection(collectionId: number): Promise<OgsPuzzleApiItem[]> {
-    const { data } = await ogsAxios.get<PaginatedResponse<OgsPuzzleApiItem>>(
+  async fetchPuzzlesInCollection(collectionId: number): Promise<OgsPuzzleSummaryItem[]> {
+    const { data } = await ogsAxios.get<PaginatedResponse<OgsPuzzleSummaryItem>>(
       `/api/v1/puzzles/?collection=${collectionId}&page_size=50`,
     );
     return data.results;
+  },
+
+  async fetchPuzzleDetail(puzzleId: number): Promise<OgsPuzzleApiItem> {
+    const { data } = await ogsAxios.get<OgsPuzzleApiItem>(
+      `/api/v1/puzzles/${puzzleId}`,
+    );
+    return data;
   },
 
   async submitPuzzleSolution(puzzleId: string | number): Promise<void> {

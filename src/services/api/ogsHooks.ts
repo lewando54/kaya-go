@@ -37,11 +37,9 @@ export function useOgsOpenChallenges() {
 }
 
 export function useOgsBots() {
-  const isAuth = useAuthStore((s) => s.status === 'authenticated');
   return useQuery({
     queryKey: ogsQueryKeys.bots,
     queryFn: () => ogsApi.fetchOgsBots(),
-    enabled: isAuth,
     staleTime: 5 * 60_000,
   });
 }

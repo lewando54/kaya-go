@@ -52,6 +52,11 @@
     "ogsOnlineSubtitle": "Automatch, custom challenges, friends & bots",
     "ogsBotsTitle": "OGS Bots",
     "ogsBotsSubtitle": "Challenge official & community Go bots",
+    "tagOnline": "Online",
+    "tagOffline": "Offline",
+    "tagP2p": "QR · P2P",
+    "tagAi": "AI",
+    "heroSubtitle": "Automatch, ranked games, friends & open challenges",
     "historyTitle": "Game History & SGF Review",
     "historySubtitle": "Inspect finished games and explore variations",
     "yourTurn": "Your turn",
@@ -81,7 +86,13 @@
     "friendUsername": "OGS Username",
     "speedBlitz": "Blitz",
     "speedLive": "Live",
-    "speedCorrespondence": "Correspondence"
+    "speedCorrespondence": "Correspondence",
+    "searchingTitle": "Searching for an opponent…",
+    "searchingElapsed": "Elapsed: {{time}}",
+    "searchingHint": "Matching players near your rank on OGS. You can cancel anytime.",
+    "searchingSlowHint": "Taking longer than usual — try creating an open challenge or playing an OGS bot.",
+    "cancelSearch": "Cancel Search",
+    "matchFound": "Match found! Opening board…"
   },
   "rules": {
     "japanese": "Japanese",
@@ -176,7 +187,12 @@
     "starterPack": "Offline Starter Tsumego",
     "ogsCollections": "OGS Puzzle Collections",
     "syncPending": "{{count}} solved puzzles queued for OGS sync",
-    "hint": "Hint"
+    "hint": "Hint",
+    "tsumegoEmpty": "This collection has no playable puzzles yet.",
+    "blackToPlay": "Black to play",
+    "whiteToPlay": "White to play",
+    "lessonDone": "Completed",
+    "lessonStart": "Start"
   },
   "community": {
     "title": "OGS Ecosystem",
@@ -188,12 +204,20 @@
     "globalChat": "Chat",
     "rengo": "Rengo",
     "signInRequired": "Connect your OGS account to access online matchmaking, bots, ladders, tournaments, groups, and chat.",
+    "signInToChallengeBot": "Sign in with OGS to challenge bots directly.",
     "acceptChallenge": "Accept",
-    "challengeBot": "Challenge Bot",
+    "challengeBot": "Challenge",
     "joinLadder": "Join Ladder",
     "registerTournament": "Register",
     "openGames": "Open Games",
-    "rengoSubtitle": "4-player team Go (Black team vs White team)"
+    "rengoSubtitle": "4-player team Go (Black team vs White team)",
+    "botsWeakestFirst": "Sorted from beginner to strongest Dan bots",
+    "botTierBeginner": "Beginner",
+    "botTierIntermediate": "Intermediate",
+    "botTierAdvanced": "Single-Digit Kyu",
+    "botTierDan": "Dan / Master",
+    "botsCount": "{{count}} bots",
+    "noBots": "No OGS bots available right now."
   },
   "profile": {
     "title": "Profile & Settings",

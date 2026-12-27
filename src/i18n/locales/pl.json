@@ -52,6 +52,11 @@
     "ogsOnlineSubtitle": "Automatch, otwarte wyzwania, znajomi i boty",
     "ogsBotsTitle": "Boty OGS",
     "ogsBotsSubtitle": "Zagraj z oficjalnymi i społecznościowymi botami Go",
+    "tagOnline": "Online",
+    "tagOffline": "Offline",
+    "tagP2p": "QR · P2P",
+    "tagAi": "AI",
+    "heroSubtitle": "Automatch, partie rankingowe, znajomi i otwarte wyzwania",
     "historyTitle": "Historia partii i przegląd SGF",
     "historySubtitle": "Analizuj zakończone gry i badaj warianty",
     "yourTurn": "Twój ruch",
@@ -81,7 +86,13 @@
     "friendUsername": "Nazwa gracza na OGS",
     "speedBlitz": "Blitz",
     "speedLive": "Live",
-    "speedCorrespondence": "Korespondencyjna"
+    "speedCorrespondence": "Korespondencyjna",
+    "searchingTitle": "Szukanie przeciwnika…",
+    "searchingElapsed": "Czas oczekiwania: {{time}}",
+    "searchingHint": "Dobieramy gracza na zbliżonym poziomie na OGS. Możesz przerwać w dowolnym momencie.",
+    "searchingSlowHint": "Trwa to dłużej niż zwykle — możesz utworzyć otwarte wyzwanie lub zagrać z botem OGS.",
+    "cancelSearch": "Anuluj szukanie",
+    "matchFound": "Znaleziono przeciwnika! Otwieranie planszy…"
   },
   "rules": {
     "japanese": "Japońskie",
@@ -176,7 +187,12 @@
     "starterPack": "Pakiet startowy Tsumego offline",
     "ogsCollections": "Kolekcje Tsumego OGS",
     "syncPending": "{{count}} rozwiązanych zadań czeka na synchronizację z OGS",
-    "hint": "Podpowiedź"
+    "hint": "Podpowiedź",
+    "tsumegoEmpty": "Ta kolekcja nie zawiera jeszcze dostępnych zadań.",
+    "blackToPlay": "Ruch Czarnych",
+    "whiteToPlay": "Ruch Białych",
+    "lessonDone": "Ukończono",
+    "lessonStart": "Start"
   },
   "community": {
     "title": "Ekosystem OGS",
@@ -188,12 +204,20 @@
     "globalChat": "Czat",
     "rengo": "Rengo",
     "signInRequired": "Połącz konto OGS, aby korzystać z matchmakingu, botów, drabinek, turniejów, grup i czatu.",
+    "signInToChallengeBot": "Zaloguj się przez OGS, aby wyzwać wybranego bota.",
     "acceptChallenge": "Akceptuj",
-    "challengeBot": "Wyzwij bota",
+    "challengeBot": "Wyzwij",
     "joinLadder": "Dołącz do drabinki",
     "registerTournament": "Zapisz się",
     "openGames": "Otwarte gry",
-    "rengoSubtitle": "Drużynowe Go 4 graczy (Czarny zespół vs Biały zespół)"
+    "rengoSubtitle": "Drużynowe Go 4 graczy (Czarny zespół vs Biały zespół)",
+    "botsWeakestFirst": "Ułożone od najsłabszych do najsilniejszych (Dan)",
+    "botTierBeginner": "Początkujący",
+    "botTierIntermediate": "Średniozaawansowani",
+    "botTierAdvanced": "Zaawansowani (SDK)",
+    "botTierDan": "Mistrzowie (Dan)",
+    "botsCount": "{{count}} botów",
+    "noBots": "Brak dostępnych botów OGS w tej chwili."
   },
   "profile": {
     "title": "Profil i ustawienia",

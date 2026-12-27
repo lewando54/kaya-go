@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ScrollView, Switch, Text, TextInput, View } from 'react-native';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
@@ -7,6 +7,7 @@ import { SurfaceCard } from '@/components/ui/SurfaceCard';
 import { NativeButton } from '@/components/ui/NativeButton';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { StatusBanner } from '@/components/ui/StatusBanner';
+import { MatchmakingSearchCard } from '@/components/ui/MatchmakingSearchCard';
 import {
   OGS_RULESETS,
   type Ruleset,
@@ -15,6 +16,7 @@ import {
 import { CLOCK_PRESETS } from '@/domain/clock/MonotonicClockEngine';
 import { ogsApi, type OgsPlayerSummary } from '@/services/api/ogsApi';
 import { ogsGameCommands } from '@/features/ogs/ogsGameController';
+import { ogsSocketClient } from '@/services/ogs-socket/OgsSocketClient';
 
 type SpeedChoice = 'blitz' | 'live' | 'correspondence';
 
@@ -22,6 +24,7 @@ export default function OgsChallengeScreen() {
   const { t } = useTranslation();
   const router = useRouter();
   const params = useLocalSearchParams<{ rengo?: string }>();
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
   const [size, setSize] = useState<StandardBoardSize>(19);
   const [rules, setRules] = useState<Ruleset>('japanese');
@@ -32,8 +35,45 @@ export default function OgsChallengeScreen() {
   const [friendQuery, setFriendQuery] = useState('');
   const [friendResults, setFriendResults] = useState<OgsPlayerSummary[]>([]);
   const [automatchUuid, setAutomatchUuid] = useState<string | null>(null);
+  const [matchFound, setMatchFound] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  const automatchUuidRef = useRef<string | null>(null);
+  automatchUuidRef.current = automatchUuid;
+
+  // Listen to real-time OGS automatch/start & cancel events and clean up on unmount
+  useEffect(() => {
+    const onStart = ({ gameId }: { uuid: string; gameId: number }) => {
+      if (!automatchUuidRef.current) return;
+      setMatchFound(true);
+      setAutomatchUuid(null);
+      setTimeout(() => {
+        router.replace(`/game/ogs-${gameId}`);
+      }, 450);
+    };
+
+    const onCancel = ({ uuid }: { uuid: string | null }) => {
+      if (!uuid || uuid === automatchUuidRef.current) {
+        setAutomatchUuid(null);
+      }
+    };
+
+    ogsSocketClient.on('automatchStart', onStart);
+    ogsSocketClient.on('automatchCancel', onCancel);
+
+    return () => {
+      ogsSocketClient.off('automatchStart', onStart);
+      ogsSocketClient.off('automatchCancel', onCancel);
+      if (automatchUuidRef.current) {
+        try {
+          ogsGameCommands.cancelAutomatch(automatchUuidRef.current);
+        } catch {
+          // ignore disconnect during unmount
+        }
+      }
+    };
+  }, [router]);
 
   const selectedTimeControl =
     speed === 'blitz'
@@ -42,13 +82,27 @@ export default function OgsChallengeScreen() {
         ? CLOCK_PRESETS.correspondence_fischer
         : CLOCK_PRESETS.live_byoyomi;
 
+  const speedLabel =
+    speed === 'blitz'
+      ? t('setup.speedBlitz')
+      : speed === 'correspondence'
+        ? t('setup.speedCorrespondence')
+        : t('setup.speedLive');
+
   const handleAutomatch = () => {
     if (automatchUuid) {
-      ogsGameCommands.cancelAutomatch(automatchUuid);
+      try {
+        ogsGameCommands.cancelAutomatch(automatchUuid);
+      } catch {
+        // ignore if socket disconnected
+      }
       setAutomatchUuid(null);
+      setMatchFound(false);
       setStatusMsg(null);
       return;
     }
+    setStatusMsg(null);
+    setMatchFound(false);
     try {
       const uuid = ogsGameCommands.startAutomatch({
         sizes: [size],
@@ -57,7 +111,7 @@ export default function OgsChallengeScreen() {
         rules,
       });
       setAutomatchUuid(uuid);
-      setStatusMsg(`Automatch active (${size}×${size} ${speed})...`);
+      scrollRef.current?.scrollTo({ y: 0, animated: true });
     } catch (e) {
       setStatusMsg(e instanceof Error ? e.message : t('errors.networkOffline'));
     }
@@ -111,10 +165,41 @@ export default function OgsChallengeScreen() {
     }
   };
 
+  const isSearching = Boolean(automatchUuid) || matchFound;
+  const searchSummary = `${size}×${size} · ${speedLabel} · ${t(`rules.${rules}`)} · ${
+    ranked ? t('common.ranked') : t('common.unranked')
+  }`;
+
   return (
     <>
       <Stack.Screen options={{ title: t('setup.ogsHeader') }} />
-      <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+      <ScrollView
+        ref={scrollRef}
+        style={styles.screen}
+        contentContainerStyle={styles.content}
+      >
+        {isSearching ? (
+          <MatchmakingSearchCard
+            summary={searchSummary}
+            matchFound={matchFound}
+            onCancel={handleAutomatch}
+            onTryBots={() => {
+              if (automatchUuid) {
+                try {
+                  ogsGameCommands.cancelAutomatch(automatchUuid);
+                } catch {
+                  // ignore
+                }
+                setAutomatchUuid(null);
+              }
+              router.replace({
+                pathname: '/(tabs)/community',
+                params: { section: 'bots' },
+              });
+            }}
+          />
+        ) : null}
+
         {statusMsg ? <StatusBanner message={statusMsg} tone="info" /> : null}
 
         <SurfaceCard style={styles.stack}>
@@ -170,11 +255,11 @@ export default function OgsChallengeScreen() {
         </SurfaceCard>
 
         <View style={styles.stack}>
-          {!rengo ? (
+          {!rengo && !isSearching ? (
             <NativeButton
               size="lg"
-              variant={automatchUuid ? 'danger' : 'primary'}
-              label={automatchUuid ? t('common.cancel') : t('setup.findMatch')}
+              variant="primary"
+              label={t('setup.findMatch')}
               onPress={handleAutomatch}
             />
           ) : null}
@@ -182,6 +267,7 @@ export default function OgsChallengeScreen() {
             size="lg"
             variant="secondary"
             loading={busy}
+            disabled={isSearching}
             label={t('setup.createChallenge')}
             onPress={() => void handleCreateChallenge()}
           />

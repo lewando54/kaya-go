@@ -60,12 +60,22 @@ export function SkiaGoban({
   maxWidth,
 }: SkiaGobanProps) {
   const { width: windowWidth } = useWindowDimensions();
-  const boardPx = Math.floor(Math.min(maxWidth ?? windowWidth - 24, 540));
+  const maxBoardPx = Math.floor(Math.min(maxWidth ?? windowWidth - 24, 540));
 
-  const gridSize = snapshot.width;
-  const padding = showCoordinates ? Math.max(18, Math.round(boardPx * 0.055)) : Math.round(boardPx * 0.045);
-  const innerSize = boardPx - padding * 2;
-  const step = gridSize > 1 ? innerSize / (gridSize - 1) : innerSize;
+  const cols = snapshot.width;
+  const rows = snapshot.height;
+  const maxDim = Math.max(cols, rows);
+  const padding = showCoordinates
+    ? Math.max(18, Math.round(maxBoardPx * 0.055))
+    : Math.round(maxBoardPx * 0.045);
+  const innerMax = maxBoardPx - padding * 2;
+  const step = maxDim > 1 ? innerMax / (maxDim - 1) : innerMax;
+  const innerWidth = step * Math.max(0, cols - 1);
+  const innerHeight = step * Math.max(0, rows - 1);
+  const boardWidthPx = Math.round(innerWidth + padding * 2);
+  const boardHeightPx = Math.round(innerHeight + padding * 2);
+  const boardPx = boardWidthPx;
+  const gridSize = cols;
   const stoneRadius = step * 0.465;
 
   const [dragPreview, setDragPreview] = useState<Coord | null>(null);
@@ -78,14 +88,17 @@ export function SkiaGoban({
   const savedTranslateX = useSharedValue(0);
   const savedTranslateY = useSharedValue(0);
 
-  const starPoints = useMemo(() => getStarPoints(gridSize), [gridSize]);
+  const starPoints = useMemo(
+    () => (cols === rows ? getStarPoints(cols) : []),
+    [cols, rows],
+  );
 
   // Subtle deterministic procedural wood grain lines (matte, low-contrast)
   const grainStripes = useMemo(() => {
     const count = 24;
     return Array.from({ length: count }, (_, idx) => ({
-      y: (boardPx / count) * idx,
-      height: boardPx / count,
+      y: (boardHeightPx / count) * idx,
+      height: boardHeightPx / count,
       color:
         idx % 3 === 0
           ? boardPalette.kayaGrainDark
@@ -94,7 +107,7 @@ export function SkiaGoban({
             : boardPalette.kayaBase,
       opacity: idx % 3 === 0 ? 0.12 : 0.08,
     }));
-  }, [boardPx]);
+  }, [boardHeightPx]);
 
   const pointToCoord = useCallback(
     (localX: number, localY: number, applyTouchOffset: boolean): Coord | null => {
@@ -315,18 +328,23 @@ export function SkiaGoban({
       <View
         style={[
           styles.viewport,
-          { width: boardPx, height: boardPx },
+          { width: boardWidthPx, height: boardHeightPx },
         ]}
       >
         <GestureDetector gesture={composedGesture}>
-          <Animated.View style={[{ width: boardPx, height: boardPx }, animatedBoardStyle]}>
-            <Canvas style={{ width: boardPx, height: boardPx }}>
+          <Animated.View
+            style={[
+              { width: boardWidthPx, height: boardHeightPx },
+              animatedBoardStyle,
+            ]}
+          >
+            <Canvas style={{ width: boardWidthPx, height: boardHeightPx }}>
               {/* Kaya wood base */}
               <RoundedRect
                 x={0}
                 y={0}
-                width={boardPx}
-                height={boardPx}
+                width={boardWidthPx}
+                height={boardHeightPx}
                 r={6}
                 color={boardPalette.kayaBase}
               />
@@ -337,7 +355,7 @@ export function SkiaGoban({
                   key={`g-${idx}`}
                   x={0}
                   y={stripe.y}
-                  width={boardPx}
+                  width={boardWidthPx}
                   height={stripe.height}
                   color={stripe.color}
                   opacity={stripe.opacity}
@@ -346,24 +364,30 @@ export function SkiaGoban({
 
               {/* Grid lines */}
               <Group>
-                {Array.from({ length: gridSize }, (_, i) => {
-                  const pos = padding + i * step;
-                  const strokeWidth = i === 0 || i === gridSize - 1 ? 1.4 : 0.85;
+                {Array.from({ length: rows }, (_, r) => {
+                  const y = padding + r * step;
+                  const strokeWidth = r === 0 || r === rows - 1 ? 1.4 : 0.85;
                   return (
-                    <React.Fragment key={`line-${i}`}>
-                      <Line
-                        p1={vec(padding, pos)}
-                        p2={vec(padding + innerSize, pos)}
-                        color={boardPalette.gridLine}
-                        strokeWidth={strokeWidth}
-                      />
-                      <Line
-                        p1={vec(pos, padding)}
-                        p2={vec(pos, padding + innerSize)}
-                        color={boardPalette.gridLine}
-                        strokeWidth={strokeWidth}
-                      />
-                    </React.Fragment>
+                    <Line
+                      key={`hline-${r}`}
+                      p1={vec(padding, y)}
+                      p2={vec(padding + innerWidth, y)}
+                      color={boardPalette.gridLine}
+                      strokeWidth={strokeWidth}
+                    />
+                  );
+                })}
+                {Array.from({ length: cols }, (_, c) => {
+                  const x = padding + c * step;
+                  const strokeWidth = c === 0 || c === cols - 1 ? 1.4 : 0.85;
+                  return (
+                    <Line
+                      key={`vline-${c}`}
+                      p1={vec(x, padding)}
+                      p2={vec(x, padding + innerHeight)}
+                      color={boardPalette.gridLine}
+                      strokeWidth={strokeWidth}
+                    />
                   );
                 })}
               </Group>
@@ -500,14 +524,14 @@ export function SkiaGoban({
                 <Group>
                   <Line
                     p1={vec(padding, padding + activePreview.y * step)}
-                    p2={vec(padding + innerSize, padding + activePreview.y * step)}
+                    p2={vec(padding + innerWidth, padding + activePreview.y * step)}
                     color={boardPalette.deadMarker}
                     strokeWidth={1}
                     opacity={0.45}
                   />
                   <Line
                     p1={vec(padding + activePreview.x * step, padding)}
-                    p2={vec(padding + activePreview.x * step, padding + innerSize)}
+                    p2={vec(padding + activePreview.x * step, padding + innerHeight)}
                     color={boardPalette.deadMarker}
                     strokeWidth={1}
                     opacity={0.45}
@@ -529,36 +553,42 @@ export function SkiaGoban({
             {/* Lightweight coordinate labels overlaid along edges */}
             {showCoordinates ? (
               <View pointerEvents="none" style={StyleSheet.absoluteFillObject}>
-                {Array.from({ length: gridSize }, (_, i) => {
-                  const pos = padding + i * step;
-                  const fontSize = gridSize >= 19 ? 8 : 10;
+                {Array.from({ length: cols }, (_, c) => {
+                  const pos = padding + c * step;
+                  const fontSize = maxDim >= 19 ? 8 : 10;
                   return (
-                    <React.Fragment key={`coord-${i}`}>
-                      <Text
-                        style={[
-                          styles.coordLabel,
-                          {
-                            fontSize,
-                            left: pos - 6,
-                            top: 2,
-                          },
-                        ]}
-                      >
-                        {COLUMN_LETTERS[i]}
-                      </Text>
-                      <Text
-                        style={[
-                          styles.coordLabel,
-                          {
-                            fontSize,
-                            left: 2,
-                            top: pos - fontSize * 0.65,
-                          },
-                        ]}
-                      >
-                        {snapshot.height - i}
-                      </Text>
-                    </React.Fragment>
+                    <Text
+                      key={`col-${c}`}
+                      style={[
+                        styles.coordLabel,
+                        {
+                          fontSize,
+                          left: pos - 6,
+                          top: 2,
+                        },
+                      ]}
+                    >
+                      {COLUMN_LETTERS[c]}
+                    </Text>
+                  );
+                })}
+                {Array.from({ length: rows }, (_, r) => {
+                  const pos = padding + r * step;
+                  const fontSize = maxDim >= 19 ? 8 : 10;
+                  return (
+                    <Text
+                      key={`row-${r}`}
+                      style={[
+                        styles.coordLabel,
+                        {
+                          fontSize,
+                          left: 2,
+                          top: pos - fontSize * 0.65,
+                        },
+                      ]}
+                    >
+                      {rows - r}
+                    </Text>
                   );
                 })}
               </View>

@@ -6,7 +6,6 @@ import type {
   Coord,
   PuzzleDefinition,
   PuzzleEvaluationResult,
-  SupportedBoardSize,
 } from '@/domain/go-engine/types';
 
 function findChildMove(
@@ -57,27 +56,24 @@ export class TsumegoEngine {
   }
 
   reset(): BoardSnapshot {
-    const size = (
-      [5, 7, 9, 13, 19].includes(this.definition.width)
-        ? this.definition.width
-        : 9
-    ) as SupportedBoardSize;
+    const width = Math.max(2, Math.min(19, Math.round(this.definition.width || 9)));
+    const height = Math.max(2, Math.min(19, Math.round(this.definition.height || width)));
 
     this.engine = new GoEngineAdapter({
       id: `puzzle-${this.definition.id}`,
-      width: size,
-      height: size,
+      width,
+      height,
       rules: 'japanese',
       handicap: 0,
       komi: 0,
       timeControl: CLOCK_PRESETS.none,
       blackName: 'Solver',
       whiteName: 'Tsumego',
-      initialPlayer: this.definition.initialPlayer,
-      initialState: this.definition.initialState,
+      initialPlayer: this.definition.initialPlayer ?? 'black',
+      initialState: this.definition.initialState ?? {},
     });
 
-    this.currentNode = this.definition.moveTree;
+    this.currentNode = this.definition.moveTree ?? { x: -1, y: -1 };
     return this.engine.getSnapshot();
   }
 
