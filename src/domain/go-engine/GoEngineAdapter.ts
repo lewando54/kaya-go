@@ -167,19 +167,27 @@ export class GoEngineAdapter {
       komi,
       initial_player:
         config.initialPlayer ?? (config.handicap > 0 ? 'white' : 'black'),
-      initial_state: config.initialState,
       time_control: config.timeControl,
       ranked: config.ranked ?? false,
       disable_analysis: config.disableAnalysis ?? false,
-      original_sgf: config.originalSgf,
       throw_all_errors: true,
       rengo: config.rengo ?? false,
-      rengo_teams: config.rengoTeams,
       players: {
         black: { id: 1, username: config.blackName },
         white: { id: 2, username: config.whiteName },
       },
     };
+
+    // Only set optional keys when truthy — goban-engine checks `"original_sgf" in config`
+    if (config.initialState) {
+      engineConfig.initial_state = config.initialState;
+    }
+    if (config.originalSgf) {
+      engineConfig.original_sgf = config.originalSgf;
+    }
+    if (config.rengoTeams) {
+      engineConfig.rengo_teams = config.rengoTeams;
+    }
 
     return new GobanEngine(engineConfig);
   }

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
@@ -75,6 +75,28 @@ export default function CourseLessonScreen() {
     setWrongTry(false);
     setEngineState({ engine: adapter, snapshot: adapter.getSnapshot() });
   };
+
+  // Re-initialize board cleanly if route lessonId changes
+  useEffect(() => {
+    const firstStep = lesson.steps[0]!;
+    const adapter = new GoEngineAdapter({
+      id: `course-${firstStep.id}`,
+      width: firstStep.boardSize,
+      height: firstStep.boardSize,
+      rules: 'japanese',
+      handicap: 0,
+      komi: 0,
+      timeControl: CLOCK_PRESETS.none,
+      blackName: 'Black',
+      whiteName: 'White',
+      initialPlayer: 'black',
+      initialState: firstStep.initialState,
+    });
+    setStepIndex(0);
+    setSolved(false);
+    setWrongTry(false);
+    setEngineState({ engine: adapter, snapshot: adapter.getSnapshot() });
+  }, [lesson]);
 
   const handleIntersection = (coord: Coord) => {
     if (solved) return;

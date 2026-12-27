@@ -161,11 +161,11 @@ export const GO_BASICS_COURSE: ReadonlyArray<CourseLesson> = [
     id: 'lesson-4-two-eyes',
     order: 4,
     title: {
-      pl: '4. Życie i śmierć — dwa prawdziwe oczy',
+      pl: '4. Życie i śmierć — dwoje prawdziwych oczu',
       en: '4. Life & Death — Two True Eyes',
     },
     summary: {
-      pl: 'Grupa z dwoma osobnymi oczami jest bezpieczna i nie do zbicia.',
+      pl: 'Grupa z dwojgiem osobnych oczu jest bezpieczna i nie do zbicia.',
       en: 'A group with two separate eyes can never be captured.',
     },
     steps: [
@@ -178,11 +178,11 @@ export const GO_BASICS_COURSE: ReadonlyArray<CourseLesson> = [
           white: 'eaebecdc',
         },
         prompt: {
-          pl: 'Czarna grupa ma 3 wolne punkty w rzędzie u góry (A7–C7). Zagraj w środek, aby podzielić przestrzeń na dwa prawdziwe oczy!',
+          pl: 'Czarna grupa ma 3 wolne punkty w rzędzie u góry (A7–C7). Zagraj w środek, aby podzielić przestrzeń na dwoje prawdziwych oczu!',
           en: 'Black has 3 empty points in a row at the top (A7–C7). Play the center point to split it into two true eyes!',
         },
         explanation: {
-          pl: 'Biały nie może zagrać jednocześnie w oba oczy, bo każde z osobna byłoby nielegalnym samobójstwem. Grupa żyje na stałe!',
+          pl: 'Biały nie może zagrać jednocześnie w oboje oczu, bo każde z osobna byłoby niedozwolonym ruchem samobójczym. Grupa żyje na stałe!',
           en: 'White cannot fill both eyes simultaneously since either single move is illegal suicide. Black is unconditionally alive!',
         },
         acceptedMoves: [{ x: 1, y: 0 }],

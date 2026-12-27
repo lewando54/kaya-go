@@ -9,6 +9,13 @@ describe('TsumegoEngine & starter puzzles', () => {
     const puzzle = STARTER_TSUMEGO_PUZZLES[0]!;
     const engine = new TsumegoEngine(puzzle);
 
+    // Verify initial stones are actually present on the board BEFORE any move!
+    const initialSnap = engine.getSnapshot();
+    expect(initialSnap.cells[0]).toBe(2); // White at (0,0)
+    expect(initialSnap.cells[1]).toBe(2); // White at (1,0)
+    expect(initialSnap.cells[9]).toBe(1); // Black at (0,1)
+    expect(initialSnap.cells[10]).toBe(1); // Black at (1,1)
+
     expect(engine.findHintCoord()).toEqual({ x: 2, y: 0 });
     expect(engine.tryMove(7, 7).status).toBe('off_tree');
 
@@ -21,6 +28,7 @@ describe('TsumegoEngine & starter puzzles', () => {
     // Both white corner stones at (0,0) and (1,0) must be captured!
     expect(correct.snapshot.cells[0]).toBe(0);
     expect(correct.snapshot.cells[1]).toBe(0);
+    expect(correct.snapshot.blackPrisoners).toBe(2);
   });
 
   it('plays automatic opponent replies when solver chooses a wrong variation in Two Eyes puzzle', () => {
@@ -44,6 +52,11 @@ describe('TsumegoEngine & starter puzzles', () => {
       expect(pickLocalized(lesson.title, 'en').length).toBeGreaterThan(3);
 
       for (const step of lesson.steps) {
+        const expectedInitialStones =
+          ((step.initialState.black?.length ?? 0) +
+            (step.initialState.white?.length ?? 0)) /
+          2;
+
         for (const move of step.acceptedMoves) {
           const adapter = new GoEngineAdapter({
             id: `course-${step.id}`,
@@ -58,8 +71,18 @@ describe('TsumegoEngine & starter puzzles', () => {
             initialPlayer: 'black',
             initialState: step.initialState,
           });
+
+          // Regression guard: EVERY initial stone must be rendered on the board!
+          const initialPlaced = Array.from(adapter.getSnapshot().cells).filter(
+            (c) => c !== 0,
+          ).length;
+          expect(initialPlaced).toBe(expectedInitialStones);
+
           const res = adapter.playMove(move.x, move.y);
           expect(res.ok).toBe(true);
+          if (step.id === 'l2-s1' && res.ok) {
+            expect(res.capturedCount).toBe(1);
+          }
         }
       }
     }
