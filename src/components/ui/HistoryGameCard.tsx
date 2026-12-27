@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Platform, Pressable, Text, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
@@ -106,7 +106,15 @@ export function HistoryGameCard({ game, onPress }: HistoryGameCardProps) {
     <Pressable
       accessibilityRole="button"
       onPress={onPress}
-      style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
+      android_ripple={
+        Platform.OS === 'android'
+          ? { color: theme.colors.ripple, borderless: false }
+          : undefined
+      }
+      style={({ pressed }) => [
+        styles.card,
+        pressed && Platform.OS !== 'android' && styles.cardPressed,
+      ]}
     >
       {gradientColor ? (
         <Svg
@@ -169,12 +177,14 @@ export function HistoryGameCard({ game, onPress }: HistoryGameCardProps) {
 
 const styles = StyleSheet.create((theme) => ({
   card: {
-    backgroundColor: theme.colors.surface,
+    backgroundColor: theme.colors.surfaceContainer,
     borderColor: theme.colors.borderStrong,
-    borderWidth: 1,
+    borderWidth: Platform.OS === 'android' ? 0 : 1,
     borderRadius: theme.radius.md,
+    borderCurve: 'continuous',
     overflow: 'hidden',
     position: 'relative',
+    elevation: Platform.OS === 'android' ? 1 : 0,
   },
   cardPressed: {
     opacity: 0.86,

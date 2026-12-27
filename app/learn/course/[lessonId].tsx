@@ -9,6 +9,11 @@ import { SkiaGoban } from '@/components/goban/SkiaGoban';
 import { SurfaceCard } from '@/components/ui/SurfaceCard';
 import { NativeButton } from '@/components/ui/NativeButton';
 import {
+  AdaptiveGlassGroup,
+  AdaptiveSurface,
+  canUseLiquidGlass,
+} from '@/components/ui/AdaptiveSurface';
+import {
   GO_BASICS_COURSE,
   pickLocalized,
   type CourseStep,
@@ -452,76 +457,79 @@ export default function CourseLessonScreen() {
           </View>
         </ScrollView>
 
-        {/* Pinned Bottom Action Dock — buttons NEVER move or escape off-screen */}
+        {/* Pinned Bottom Action Dock — floating Liquid Glass on iOS 26 / M3 tonal dock on Android */}
         <View
           style={[
-            styles.bottomDock,
+            styles.dockOuter,
+            canUseLiquidGlass() && styles.dockOuterFloating,
             { paddingBottom: Math.max(insets.bottom, 12) },
           ]}
         >
-          {solved ? (
-            <View
-              style={[
-                styles.feedbackStrip,
-                {
-                  backgroundColor: theme.colors.successMuted,
-                  borderLeftColor: theme.colors.success,
-                },
-              ]}
-            >
-              <Text
-                style={[styles.feedbackText, { color: theme.colors.success }]}
+          <AdaptiveSurface variant="chrome" style={styles.bottomDock}>
+            {solved ? (
+              <View
+                style={[
+                  styles.feedbackStrip,
+                  {
+                    backgroundColor: theme.colors.successMuted,
+                    borderLeftColor: theme.colors.success,
+                  },
+                ]}
               >
-                {pickLocalized(step.explanation, locale)}
-              </Text>
-            </View>
-          ) : wrongTry ? (
-            <View
-              style={[
-                styles.feedbackStrip,
-                {
-                  backgroundColor: theme.colors.warningMuted,
-                  borderLeftColor: theme.colors.warning,
-                },
-              ]}
-            >
-              <Text
-                style={[styles.feedbackText, { color: theme.colors.warning }]}
+                <Text
+                  style={[styles.feedbackText, { color: theme.colors.success }]}
+                >
+                  {pickLocalized(step.explanation, locale)}
+                </Text>
+              </View>
+            ) : wrongTry ? (
+              <View
+                style={[
+                  styles.feedbackStrip,
+                  {
+                    backgroundColor: theme.colors.warningMuted,
+                    borderLeftColor: theme.colors.warning,
+                  },
+                ]}
               >
-                {step.wrongHint
-                  ? pickLocalized(step.wrongHint, locale)
-                  : t('learn.tryAgain')}
-              </Text>
-            </View>
-          ) : null}
+                <Text
+                  style={[styles.feedbackText, { color: theme.colors.warning }]}
+                >
+                  {step.wrongHint
+                    ? pickLocalized(step.wrongHint, locale)
+                    : t('learn.tryAgain')}
+                </Text>
+              </View>
+            ) : null}
 
-          <View style={styles.navRow}>
-            <View style={styles.prevBtnWrap}>
-              <NativeButton
-                size="lg"
-                variant="secondary"
-                disabled={stepIndex === 0}
-                label={t('learn.prevStep')}
-                onPress={() => loadStep(stepIndex - 1)}
-              />
-            </View>
-            <View style={styles.nextBtnWrap}>
-              <NativeButton
-                size="lg"
-                disabled={!canAdvance}
-                label={primaryCtaLabel}
-                onPress={() => {
-                  if (!isLastStep) {
-                    loadStep(stepIndex + 1);
-                  } else {
-                    void markCourseLessonCompleted(lesson.id).finally(() => {
-                      router.back();
-                    });
-                  }
-                }}
-              />
-            </View>
-          </View>
+            <AdaptiveGlassGroup spacing={10} style={styles.navRow}>
+              <View style={styles.prevBtnWrap}>
+                <NativeButton
+                  size="lg"
+                  variant="secondary"
+                  disabled={stepIndex === 0}
+                  label={t('learn.prevStep')}
+                  onPress={() => loadStep(stepIndex - 1)}
+                />
+              </View>
+              <View style={styles.nextBtnWrap}>
+                <NativeButton
+                  size="lg"
+                  disabled={!canAdvance}
+                  label={primaryCtaLabel}
+                  onPress={() => {
+                    if (!isLastStep) {
+                      loadStep(stepIndex + 1);
+                    } else {
+                      void markCourseLessonCompleted(lesson.id).finally(() => {
+                        router.back();
+                      });
+                    }
+                  }}
+                />
+              </View>
+            </AdaptiveGlassGroup>
+          </AdaptiveSurface>
         </View>
       </View>
     </>
@@ -638,12 +646,16 @@ const styles = StyleSheet.create((theme) => ({
     fontWeight: '600',
     color: theme.colors.textSecondary,
   },
+  dockOuter: {
+    paddingHorizontal: theme.spacing.sm,
+    paddingTop: theme.spacing.xs,
+    backgroundColor: theme.colors.background,
+  },
+  dockOuterFloating: {
+    backgroundColor: 'transparent',
+  },
   bottomDock: {
-    backgroundColor: theme.colors.surface,
-    borderTopWidth: 1,
-    borderTopColor: theme.colors.borderStrong,
-    paddingHorizontal: theme.spacing.md,
-    paddingTop: theme.spacing.sm,
+    padding: theme.spacing.sm,
     gap: theme.spacing.sm,
   },
   feedbackStrip: {

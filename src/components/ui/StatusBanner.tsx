@@ -26,7 +26,8 @@ export function StatusBanner({
 
 const styles = StyleSheet.create((theme) => ({
   container: {
-    borderRadius: theme.radius.sm,
+    borderRadius: theme.radius.md,
+    borderCurve: 'continuous',
     borderWidth: 1,
     paddingHorizontal: theme.spacing.sm,
     paddingVertical: theme.spacing.xs,

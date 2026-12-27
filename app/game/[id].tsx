@@ -20,6 +20,10 @@ import { ClockBadge } from '@/components/clock/ClockBadge';
 import { NativeButton } from '@/components/ui/NativeButton';
 import { SurfaceCard } from '@/components/ui/SurfaceCard';
 import { StatusBanner } from '@/components/ui/StatusBanner';
+import {
+  AdaptiveGlassGroup,
+  AdaptiveSurface,
+} from '@/components/ui/AdaptiveSurface';
 import { toPrettyCoord } from '@/domain/go-engine/GoEngineAdapter';
 import { getOgsReportModerationUrl } from '@/domain/anti-cheat/AntiCheatGuard';
 import type { Coord, GoMoveErrorCode } from '@/domain/go-engine/types';
@@ -536,59 +540,61 @@ export default function ActiveGameScreen() {
           </SurfaceCard>
         ) : null}
 
-        {/* Active Play Controls */}
+        {/* Active Play Controls — Liquid Glass toolbar on iOS 26 / M3 tonal bar on Android */}
         {snapshot.phase === 'play' ? (
-          <View style={styles.controlsRow}>
-            <NativeButton
-              testID="btn-pass"
-              size="sm"
-              variant="secondary"
-              disabled={!isLocalTurnAllowed}
-              label={t('game.pass')}
-              onPress={() => void handlePass()}
-            />
-            {session.source === 'local' ? (
-              <>
+          <AdaptiveSurface variant="chrome" style={styles.controlsDock}>
+            <AdaptiveGlassGroup spacing={8} style={styles.controlsRow}>
+              <NativeButton
+                testID="btn-pass"
+                size="sm"
+                variant="secondary"
+                disabled={!isLocalTurnAllowed}
+                label={t('game.pass')}
+                onPress={() => void handlePass()}
+              />
+              {session.source === 'local' ? (
+                <>
+                  <NativeButton
+                    size="sm"
+                    variant="secondary"
+                    label={t('game.undo')}
+                    onPress={() => store.undoMove(gameId)}
+                  />
+                  <NativeButton
+                    size="sm"
+                    variant="secondary"
+                    label={clock.paused ? t('game.resume') : t('game.pause')}
+                    onPress={() => store.togglePause(gameId)}
+                  />
+                </>
+              ) : null}
+              {session.source === 'ogs' && session.ogsGameId ? (
                 <NativeButton
                   size="sm"
                   variant="secondary"
                   label={t('game.undo')}
-                  onPress={() => store.undoMove(gameId)}
+                  onPress={() =>
+                    ogsGameCommands.requestUndo(session.ogsGameId!, snapshot.moveNumber)
+                  }
                 />
+              ) : null}
+              {session.source === 'ogs' && !zenMode ? (
                 <NativeButton
                   size="sm"
                   variant="secondary"
-                  label={clock.paused ? t('game.resume') : t('game.pause')}
-                  onPress={() => store.togglePause(gameId)}
+                  label={t('game.chat')}
+                  onPress={() => setChatOpen((o) => !o)}
                 />
-              </>
-            ) : null}
-            {session.source === 'ogs' && session.ogsGameId ? (
+              ) : null}
               <NativeButton
+                testID="btn-resign"
                 size="sm"
-                variant="secondary"
-                label={t('game.undo')}
-                onPress={() =>
-                  ogsGameCommands.requestUndo(session.ogsGameId!, snapshot.moveNumber)
-                }
+                variant="danger"
+                label={canCancelOgs ? t('game.cancelGame') : t('game.resign')}
+                onPress={handleResignOrCancel}
               />
-            ) : null}
-            {session.source === 'ogs' && !zenMode ? (
-              <NativeButton
-                size="sm"
-                variant="secondary"
-                label={t('game.chat')}
-                onPress={() => setChatOpen((o) => !o)}
-              />
-            ) : null}
-            <NativeButton
-              testID="btn-resign"
-              size="sm"
-              variant="danger"
-              label={canCancelOgs ? t('game.cancelGame') : t('game.resign')}
-              onPress={handleResignOrCancel}
-            />
-          </View>
+            </AdaptiveGlassGroup>
+          </AdaptiveSurface>
         ) : null}
 
         {/* Anti-cheat Fair-Play Notice & OGS Moderation Link */}
@@ -721,6 +727,9 @@ const styles = StyleSheet.create((theme) => ({
   boardSection: {
     paddingVertical: theme.spacing.xs,
     alignItems: 'center',
+  },
+  controlsDock: {
+    padding: theme.spacing.xs,
   },
   controlsRow: {
     flexDirection: 'row',

@@ -103,3 +103,15 @@ jest.mock('react-native-unistyles', () => ({
 jest.mock('expo-localization', () => ({
   getLocales: () => [{ languageCode: 'en' }],
 }));
+
+jest.mock('expo-glass-effect', () => ({
+  isLiquidGlassAvailable: jest.fn(() => false),
+  isGlassEffectAPIAvailable: jest.fn(() => false),
+  GlassView: 'View',
+  GlassContainer: 'View',
+}));
+
+jest.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
+  SafeAreaProvider: ({ children }: { children: unknown }) => children,
+}));

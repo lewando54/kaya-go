@@ -1,11 +1,12 @@
 import React from 'react';
 import { ScrollView, Switch, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { StyleSheet } from 'react-native-unistyles';
+import { StyleSheet, useUnistyles } from 'react-native-unistyles';
 import { SurfaceCard } from '@/components/ui/SurfaceCard';
 import { NativeButton } from '@/components/ui/NativeButton';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { StatusBanner } from '@/components/ui/StatusBanner';
+import { TabScreenHeader } from '@/components/ui/TabScreenHeader';
 import { useAuthStore } from '@/stores/authStore';
 import {
   useSettingsStore,
@@ -26,8 +27,11 @@ export default function ProfileScreen() {
     <ScrollView
       style={styles.screen}
       contentContainerStyle={styles.content}
+      contentInsetAdjustmentBehavior="automatic"
       testID="profile-screen"
     >
+      <TabScreenHeader title={t('profile.title')} />
+
       {auth.error ? (
         <StatusBanner message={t(auth.error.i18nKey as never)} tone="danger" />
       ) : null}
@@ -152,10 +156,19 @@ function SettingRow({
   value: boolean;
   onValueChange: (val: boolean) => void;
 }) {
+  const { theme } = useUnistyles();
+
   return (
     <View style={styles.rowBetween}>
       <Text style={styles.settingLabel}>{label}</Text>
-      <Switch value={value} onValueChange={onValueChange} />
+      <Switch
+        value={value}
+        onValueChange={onValueChange}
+        trackColor={{
+          false: theme.colors.surfaceContainerHigh,
+          true: theme.colors.accent,
+        }}
+      />
     </View>
   );
 }
@@ -166,9 +179,9 @@ const styles = StyleSheet.create((theme) => ({
     backgroundColor: theme.colors.background,
   },
   content: {
-    padding: theme.spacing.md,
+    paddingHorizontal: theme.spacing.md,
     gap: theme.spacing.md,
-    paddingBottom: theme.spacing.xxl,
+    paddingBottom: theme.spacing.xxl + 24,
   },
   stack: {
     gap: theme.spacing.sm,

@@ -1,11 +1,13 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
 import { SurfaceCard } from '@/components/ui/SurfaceCard';
 import { StatusBanner } from '@/components/ui/StatusBanner';
 import { HistoryGameCard } from '@/components/ui/HistoryGameCard';
+import { AdaptiveSurface } from '@/components/ui/AdaptiveSurface';
+import { TabScreenHeader } from '@/components/ui/TabScreenHeader';
 import {
   BotAiIcon,
   ChevronRightIcon,
@@ -48,9 +50,14 @@ function ModeActionTile({
       testID={testID}
       accessibilityRole="button"
       onPress={onPress}
+      android_ripple={
+        Platform.OS === 'android'
+          ? { color: theme.colors.ripple, borderless: false }
+          : undefined
+      }
       style={({ pressed }) => [
         styles.actionTile,
-        pressed && styles.actionTilePressed,
+        pressed && Platform.OS !== 'android' && styles.actionTilePressed,
       ]}
     >
       <View
@@ -125,8 +132,11 @@ export default function PlayHomeScreen() {
     <ScrollView
       style={styles.screen}
       contentContainerStyle={styles.content}
+      contentInsetAdjustmentBehavior="automatic"
       testID="play-home-screen"
     >
+      <TabScreenHeader title={t('play.title')} />
+
       {!isNetworkReachable ? (
         <StatusBanner message={t('game.offlineBanner')} tone="warning" />
       ) : null}
@@ -135,7 +145,7 @@ export default function PlayHomeScreen() {
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>{t('play.quickActions')}</Text>
 
-        {/* Hero Primary Play Button (OGS Online) */}
+        {/* Hero Primary Play Button (OGS Online) — iOS 26 Liquid Glass / Android M3 Primary */}
         <Pressable
           testID="action-ogs-online"
           accessibilityRole="button"
@@ -144,26 +154,33 @@ export default function PlayHomeScreen() {
               ? router.push('/game/ogs-challenge')
               : router.push('/(tabs)/profile')
           }
+          android_ripple={
+            Platform.OS === 'android'
+              ? { color: 'rgba(255, 255, 255, 0.22)', borderless: false }
+              : undefined
+          }
           style={({ pressed }) => [
-            styles.heroAction,
-            pressed && styles.heroActionPressed,
+            styles.heroPressWrap,
+            pressed && Platform.OS !== 'android' && styles.heroActionPressed,
           ]}
         >
-          <View style={styles.heroIconBox}>
-            <PlayOnlineIcon size={24} color={theme.colors.onAccent} />
-          </View>
-          <View style={styles.tileBody}>
-            <View style={styles.tileTitleRow}>
-              <Text style={styles.heroTitle}>{t('play.ogsOnlineTitle')}</Text>
-              <View style={styles.heroTag}>
-                <Text style={styles.heroTagText}>{t('play.tagOnline')}</Text>
-              </View>
+          <AdaptiveSurface variant="accent" interactive style={styles.heroAction}>
+            <View style={styles.heroIconBox}>
+              <PlayOnlineIcon size={24} color={theme.colors.onAccent} />
             </View>
-            <Text style={styles.heroSub} numberOfLines={2}>
-              {t('play.heroSubtitle')}
-            </Text>
-          </View>
-          <ChevronRightIcon size={20} color={theme.colors.onAccent} />
+            <View style={styles.tileBody}>
+              <View style={styles.tileTitleRow}>
+                <Text style={styles.heroTitle}>{t('play.ogsOnlineTitle')}</Text>
+                <View style={styles.heroTag}>
+                  <Text style={styles.heroTagText}>{t('play.tagOnline')}</Text>
+                </View>
+              </View>
+              <Text style={styles.heroSub} numberOfLines={2}>
+                {t('play.heroSubtitle')}
+              </Text>
+            </View>
+            <ChevronRightIcon size={20} color={theme.colors.onAccent} />
+          </AdaptiveSurface>
         </Pressable>
 
         {/* Secondary Interactive Mode Cards */}
@@ -301,9 +318,9 @@ const styles = StyleSheet.create((theme) => ({
     backgroundColor: theme.colors.background,
   },
   content: {
-    padding: theme.spacing.md,
+    paddingHorizontal: theme.spacing.md,
     gap: theme.spacing.lg,
-    paddingBottom: theme.spacing.xxl,
+    paddingBottom: theme.spacing.xxl + 24,
   },
   section: {
     gap: theme.spacing.sm,
@@ -318,15 +335,17 @@ const styles = StyleSheet.create((theme) => ({
   list: {
     gap: theme.spacing.sm,
   },
+  heroPressWrap: {
+    borderRadius: theme.radius.lg,
+    borderCurve: 'continuous',
+    overflow: 'hidden',
+  },
   heroAction: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: theme.spacing.sm,
-    backgroundColor: theme.colors.accent,
     borderRadius: theme.radius.lg,
     padding: theme.spacing.md,
-    borderWidth: 1,
-    borderColor: theme.colors.accent,
   },
   heroActionPressed: {
     opacity: 0.88,
@@ -366,11 +385,14 @@ const styles = StyleSheet.create((theme) => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: theme.spacing.sm,
-    backgroundColor: theme.colors.surface,
+    backgroundColor: theme.colors.surfaceContainer,
     borderColor: theme.colors.borderStrong,
-    borderWidth: 1,
+    borderWidth: Platform.OS === 'android' ? 0 : 1,
     borderRadius: theme.radius.md,
+    borderCurve: 'continuous',
+    overflow: 'hidden',
     padding: theme.spacing.sm,
+    elevation: Platform.OS === 'android' ? 1 : 0,
   },
   actionTilePressed: {
     backgroundColor: theme.colors.surfaceSecondary,

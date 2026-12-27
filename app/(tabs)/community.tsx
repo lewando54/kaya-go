@@ -12,6 +12,8 @@ import { StyleSheet, useUnistyles } from 'react-native-unistyles';
 import { SurfaceCard } from '@/components/ui/SurfaceCard';
 import { NativeButton } from '@/components/ui/NativeButton';
 import { StatusBanner } from '@/components/ui/StatusBanner';
+import { AdaptiveGlassGroup } from '@/components/ui/AdaptiveSurface';
+import { TabScreenHeader } from '@/components/ui/TabScreenHeader';
 import { useAuthStore } from '@/stores/authStore';
 import { useSocketStore } from '@/stores/socketStore';
 import {
@@ -203,25 +205,31 @@ export default function CommunityScreen() {
 
   return (
     <View style={styles.screen} testID="community-screen">
+      <View style={styles.headerPad}>
+        <TabScreenHeader title={t('community.title')} />
+      </View>
+
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
         style={styles.pillBar}
         contentContainerStyle={styles.pillBarContent}
       >
-        {tabs.map((tab) => (
-          <NativeButton
-            key={tab.key}
-            testID={`community-tab-${tab.key}`}
-            size="sm"
-            variant={section === tab.key ? 'primary' : 'secondary'}
-            label={tab.label}
-            onPress={() => {
-              setFeedback(null);
-              setSection(tab.key);
-            }}
-          />
-        ))}
+        <AdaptiveGlassGroup spacing={6} style={styles.pillGroupRow}>
+          {tabs.map((tab) => (
+            <NativeButton
+              key={tab.key}
+              testID={`community-tab-${tab.key}`}
+              size="sm"
+              variant={section === tab.key ? 'primary' : 'secondary'}
+              label={tab.label}
+              onPress={() => {
+                setFeedback(null);
+                setSection(tab.key);
+              }}
+            />
+          ))}
+        </AdaptiveGlassGroup>
       </ScrollView>
 
       {requiresAuthForCurrentTab ? (
@@ -567,6 +575,9 @@ const styles = StyleSheet.create((theme) => ({
   guestCard: {
     gap: theme.spacing.md,
   },
+  headerPad: {
+    paddingHorizontal: theme.spacing.md,
+  },
   pillBar: {
     maxHeight: 54,
     borderBottomWidth: 1,
@@ -575,13 +586,17 @@ const styles = StyleSheet.create((theme) => ({
   pillBarContent: {
     paddingHorizontal: theme.spacing.md,
     paddingVertical: theme.spacing.xs,
+    alignItems: 'center',
+  },
+  pillGroupRow: {
+    flexDirection: 'row',
     gap: theme.spacing.xs,
     alignItems: 'center',
   },
   content: {
     padding: theme.spacing.md,
     gap: theme.spacing.md,
-    paddingBottom: theme.spacing.xxl,
+    paddingBottom: theme.spacing.xxl + 24,
   },
   list: {
     gap: theme.spacing.sm,

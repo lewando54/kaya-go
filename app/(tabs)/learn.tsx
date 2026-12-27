@@ -1,11 +1,19 @@
 import React, { useCallback, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Platform,
+  Pressable,
+  ScrollView,
+  Text,
+  View,
+} from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
 import { SurfaceCard } from '@/components/ui/SurfaceCard';
 import { NativeButton } from '@/components/ui/NativeButton';
 import { StatusBanner } from '@/components/ui/StatusBanner';
+import { TabScreenHeader } from '@/components/ui/TabScreenHeader';
 import {
   ChevronRightIcon,
   LessonMiniDiagram,
@@ -97,8 +105,11 @@ export default function LearnScreen() {
     <ScrollView
       style={styles.screen}
       contentContainerStyle={styles.content}
+      contentInsetAdjustmentBehavior="automatic"
       testID="learn-screen"
     >
+      <TabScreenHeader title={t('learn.title')} />
+
       {pendingSyncCount > 0 ? (
         <StatusBanner
           message={t('learn.syncPending', { count: pendingSyncCount })}
@@ -144,9 +155,16 @@ export default function LearnScreen() {
                 testID={`course-${lesson.id}`}
                 accessibilityRole="button"
                 onPress={() => router.push(`/learn/course/${lesson.id}`)}
+                android_ripple={
+                  Platform.OS === 'android'
+                    ? { color: theme.colors.ripple, borderless: false }
+                    : undefined
+                }
                 style={({ pressed }) => [
                   styles.lessonCard,
-                  pressed && styles.lessonCardPressed,
+                  pressed &&
+                    Platform.OS !== 'android' &&
+                    styles.lessonCardPressed,
                 ]}
               >
                 {/* Clean, symmetrical mini Go diagram softly placed in background — zero text squeeze */}
@@ -208,9 +226,14 @@ export default function LearnScreen() {
           testID="tsumego-starter-pack"
           accessibilityRole="button"
           onPress={() => router.push(`/learn/tsumego/${STARTER_COLLECTION_ID}`)}
+          android_ripple={
+            Platform.OS === 'android'
+              ? { color: theme.colors.ripple, borderless: false }
+              : undefined
+          }
           style={({ pressed }) => [
             styles.starterTsumegoCard,
-            pressed && styles.lessonCardPressed,
+            pressed && Platform.OS !== 'android' && styles.lessonCardPressed,
           ]}
         >
           <View style={styles.starterBody}>
@@ -298,9 +321,9 @@ const styles = StyleSheet.create((theme) => ({
     backgroundColor: theme.colors.background,
   },
   content: {
-    padding: theme.spacing.md,
+    paddingHorizontal: theme.spacing.md,
     gap: theme.spacing.lg,
-    paddingBottom: theme.spacing.xxl,
+    paddingBottom: theme.spacing.xxl + 24,
   },
   section: {
     gap: theme.spacing.xs,
@@ -343,13 +366,15 @@ const styles = StyleSheet.create((theme) => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: theme.spacing.sm,
-    backgroundColor: theme.colors.surface,
+    backgroundColor: theme.colors.surfaceContainer,
     borderColor: theme.colors.borderStrong,
-    borderWidth: 1,
+    borderWidth: Platform.OS === 'android' ? 0 : 1,
     borderRadius: theme.radius.md,
+    borderCurve: 'continuous',
     padding: theme.spacing.sm,
     overflow: 'hidden',
     position: 'relative',
+    elevation: Platform.OS === 'android' ? 1 : 0,
   },
   lessonBgDiagram: {
     position: 'absolute',
@@ -393,11 +418,14 @@ const styles = StyleSheet.create((theme) => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: theme.spacing.sm,
-    backgroundColor: theme.colors.surface,
+    backgroundColor: theme.colors.surfaceContainer,
     borderColor: theme.colors.success,
     borderWidth: 1.5,
     borderRadius: theme.radius.md,
+    borderCurve: 'continuous',
+    overflow: 'hidden',
     padding: theme.spacing.md,
+    elevation: Platform.OS === 'android' ? 1 : 0,
   },
   starterBody: {
     flex: 1,
