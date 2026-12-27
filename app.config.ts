@@ -98,6 +98,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       ogsBaseUrl: profile.ogsBaseUrl,
       ogsWsUrl: profile.ogsWsUrl,
       ogsOAuthClientId: process.env.EXPO_PUBLIC_OGS_CLIENT_ID ?? '',
+      ogsOAuthRedirectUri: process.env.EXPO_PUBLIC_OGS_REDIRECT_URI ?? '',
       eas: {
         projectId: process.env.EXPO_PUBLIC_EAS_PROJECT_ID ?? '',
       },

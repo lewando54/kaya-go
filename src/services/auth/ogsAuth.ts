@@ -1,7 +1,11 @@
 import * as AuthSession from 'expo-auth-session';
 import * as WebBrowser from 'expo-web-browser';
 import axios from 'axios';
-import { env, getOgsOAuthRedirectUri } from '@/config/env';
+import {
+  env,
+  getAppAuthReturnUrl,
+  getOgsOAuthRedirectUri,
+} from '@/config/env';
 import { AppError } from '@/services/api/errors';
 import {
   clearTokens,
@@ -60,6 +64,7 @@ export async function signInWithOgsOAuth(): Promise<OgsTokenBundle> {
 
   const discovery = getOgsOAuthDiscovery();
   const redirectUri = getOgsOAuthRedirectUri();
+  const appReturnUrl = getAppAuthReturnUrl();
 
   const request = new AuthSession.AuthRequest({
     clientId: env.ogsOAuthClientId,
@@ -70,14 +75,46 @@ export async function signInWithOgsOAuth(): Promise<OgsTokenBundle> {
     responseType: AuthSession.ResponseType.Code,
   });
 
-  await request.makeAuthUrlAsync(discovery);
-  const result = await request.promptAsync(discovery);
+  const authUrl = await request.makeAuthUrlAsync(discovery);
+  const browserResult = await WebBrowser.openAuthSessionAsync(
+    authUrl,
+    appReturnUrl,
+  );
 
-  if (result.type !== 'success' || !result.params.code) {
+  if (browserResult.type !== 'success' || !browserResult.url) {
     throw new AppError({
       code: 'unexpected',
       i18nKey: 'errors.unexpected',
-      message: `OAuth flow ended with status: ${result.type}`,
+      message: `OAuth flow ended with status: ${browserResult.type}`,
+    });
+  }
+
+  const parsedReturn = new URL(browserResult.url);
+  const code = parsedReturn.searchParams.get('code');
+  const returnedState = parsedReturn.searchParams.get('state');
+  const oauthError = parsedReturn.searchParams.get('error');
+
+  if (oauthError) {
+    throw new AppError({
+      code: 'unexpected',
+      i18nKey: 'errors.unexpected',
+      message: `OGS OAuth error: ${oauthError}`,
+    });
+  }
+
+  if (!code) {
+    throw new AppError({
+      code: 'unexpected',
+      i18nKey: 'errors.unexpected',
+      message: 'Missing authorization code in callback URL',
+    });
+  }
+
+  if (request.state && returnedState !== request.state) {
+    throw new AppError({
+      code: 'unexpected',
+      i18nKey: 'errors.unexpected',
+      message: 'OAuth state mismatch (possible CSRF)',
     });
   }
 
@@ -91,7 +128,7 @@ export async function signInWithOgsOAuth(): Promise<OgsTokenBundle> {
   }
 
   const bundle = await exchangeAuthorizationCode({
-    code: result.params.code,
+    code,
     codeVerifier,
     redirectUri,
   });

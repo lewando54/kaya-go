@@ -16,15 +16,16 @@ Natywna aplikacja mobilna (iOS & Android) do gry i nauki Go/Baduk zbudowana w **
 
 ## Konfiguracja środowisk i OAuth2 OGS
 
-| Branch | `APP_ENV` | App ID | Scheme | Host OGS |
-| :--- | :--- | :--- | :--- | :--- |
-| `dev` | `dev` | `com.kaya.go.dev` | `kaya-dev://auth/callback` | `https://beta.online-go.com` |
-| `staging` | `staging` | `com.kaya.go.staging` | `kaya-staging://auth/callback` | `https://beta.online-go.com` |
-| `main` | `prod` | `com.kaya.go` | `kaya://auth/callback` | `https://online-go.com` |
+| Branch | `APP_ENV` | App ID | App Return Scheme | Redirect URI w OGS (GitHub Pages `/docs`) | Host OGS |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `dev` | `dev` | `com.kaya.go.dev` | `kaya-dev://auth/callback` | `https://<user>.github.io/<repo>/oauth-dev.html` | `https://beta.online-go.com` |
+| `staging` | `staging` | `com.kaya.go.staging` | `kaya-staging://auth/callback` | `https://<user>.github.io/<repo>/oauth-staging.html` | `https://beta.online-go.com` |
+| `main` | `prod` | `com.kaya.go` | `kaya://auth/callback` | `https://<user>.github.io/<repo>/oauth-prod.html` | `https://online-go.com` |
 
-1. Zarejestruj publiczną aplikację OAuth2 (Authorization Code + PKCE) na `https://beta.online-go.com/oauth2/applications/` (dla `dev`/`staging`) oraz na `https://online-go.com/oauth2/applications/` (dla `main`).
-2. Skopiuj `.env.example` do `.env` i wpisz `EXPO_PUBLIC_OGS_CLIENT_ID`.
-3. Zbuduj Dev Client: `npm run ios` lub `npm run android`.
+1. Włącz darmowe **GitHub Pages** na repozytorium (`Settings → Pages → Source: Branch main, Folder: /docs`), aby opublikować statyczne mostki OAuth2 z katalogu `docs/` (`oauth-dev.html`, `oauth-staging.html`, `oauth-prod.html`).
+2. Zarejestruj publiczną aplikację OAuth2 (`Public`, `Authorization code`, puste `Client secret`, `No OIDC support`) na `https://beta.online-go.com/oauth2/applications/` z Redirect URIs z tabeli powyżej (dla `dev` i `staging`) oraz na `https://online-go.com/oauth2/applications/` (dla `main`).
+3. Skopiuj `.env.example` do `.env` i wpisz `EXPO_PUBLIC_OGS_CLIENT_ID` oraz `EXPO_PUBLIC_OGS_REDIRECT_URI`.
+4. Zbuduj Dev Client: `npm run ios` lub `npm run android`.
 
 ## Komendy weryfikacji
 

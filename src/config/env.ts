@@ -8,6 +8,8 @@ export interface AppEnvConfig {
   ogsBaseUrl: string;
   ogsWsUrl: string;
   ogsOAuthClientId: string;
+  /** HTTPS redirect URI registered in OGS OAuth2 console (e.g. GitHub Pages bridge) */
+  ogsOAuthRedirectUri: string;
   isProduction: boolean;
 }
 
@@ -16,6 +18,7 @@ const extra = (Constants.expoConfig?.extra ?? {}) as Partial<{
   ogsBaseUrl: string;
   ogsWsUrl: string;
   ogsOAuthClientId: string;
+  ogsOAuthRedirectUri: string;
 }>;
 
 const appEnv: AppEnvironment =
@@ -32,9 +35,21 @@ export const env: AppEnvConfig = {
   ogsBaseUrl: extra.ogsBaseUrl ?? 'https://beta.online-go.com',
   ogsWsUrl: extra.ogsWsUrl ?? 'https://beta.online-go.com',
   ogsOAuthClientId: extra.ogsOAuthClientId ?? '',
+  ogsOAuthRedirectUri: extra.ogsOAuthRedirectUri ?? '',
   isProduction: appEnv === 'prod',
 };
 
-export function getOgsOAuthRedirectUri(): string {
+/** Native deep link intercepted by ASWebAuthenticationSession / Chrome Custom Tabs */
+export function getAppAuthReturnUrl(): string {
   return `${env.scheme}://auth/callback`;
+}
+
+/**
+ * Exact `redirect_uri` sent to OGS `/oauth2/authorize/` and `/oauth2/token/`.
+ * OGS Django OAuth Toolkit requires an `https://` (or `http://`) redirect URI,
+ * so mobile builds use our static HTTPS bridge (`docs/oauth-{dev,staging,prod}.html`)
+ * which immediately forwards back to `getAppAuthReturnUrl()`.
+ */
+export function getOgsOAuthRedirectUri(): string {
+  return env.ogsOAuthRedirectUri || getAppAuthReturnUrl();
 }
