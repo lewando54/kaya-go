@@ -159,7 +159,9 @@ export default function CourseLessonScreen() {
               if (stepIndex + 1 < lesson.steps.length) {
                 loadStep(stepIndex + 1);
               } else {
-                router.back();
+                void markCourseLessonCompleted(lesson.id).finally(() => {
+                  router.back();
+                });
               }
             }}
           />

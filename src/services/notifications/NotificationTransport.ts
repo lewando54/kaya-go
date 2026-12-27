@@ -29,7 +29,7 @@ export interface LocalNotificationPayload {
  */
 export interface NotificationTransport {
   initialize(): Promise<boolean>;
-  deliver(payload: LocalNotificationPayload): Promise<void>;
+  deliver(payload: LocalNotificationPayload): Promise<boolean>;
   registerBackgroundSync(): Promise<void>;
   unregisterBackgroundSync(): Promise<void>;
 }
@@ -41,6 +41,46 @@ const CHANNEL_IDS: Record<NotificationCategory, string> = {
   your_turn: 'kaya-turns',
   game_result: 'kaya-results',
 };
+
+/**
+ * In-memory fast-path deduplication set synchronized with persistent SQLite
+ * (`delivered:<dedupeKey>`) so NO notification can ever fire twice — even across
+ * WebSocket reconnects, app restarts, or overlapping foreground/background checks.
+ */
+const deliveredMemoryKeys = new Set<string>();
+
+/** Exposed strictly for Jest tests to isolate test cases */
+export function __resetNotificationDedupeCacheForTests(): void {
+  deliveredMemoryKeys.clear();
+}
+
+export function buildGameEndedDedupeKey(gameId: number): string {
+  return `game-ended:${gameId}`;
+}
+
+export function buildYourTurnDedupeKey(
+  gameId: number,
+  turnToken: string | number,
+): string {
+  return `your-turn:${gameId}:${turnToken}`;
+}
+
+export function buildChallengeDedupeKey(challengeId: string | number): string {
+  return `challenge:${challengeId}`;
+}
+
+/**
+ * Permanently marks an ended-game notification as handled (memory + SQLite)
+ * so resigning, cancelling, or finishing a game while viewing it can never
+ * trigger a delayed or replayed alert later.
+ */
+export function markGameEndedNotificationHandled(gameId: number): void {
+  const persistKey = `delivered:${buildGameEndedDedupeKey(gameId)}`;
+  deliveredMemoryKeys.add(persistKey);
+  void upsertNotificationSnapshot(persistKey, '1').catch(() => {
+    // Memory lock still guards the current session if SQLite is unavailable
+  });
+}
 
 /**
  * Pure diff engine comparing fresh OGS overview data against previously alerted hashes.
@@ -74,7 +114,7 @@ export function diffOgsOverviewForNotifications(
           title: i18n.t('profile.notifChallenges'),
           body: `${ch.challenger.username} (${ch.game.width}×${ch.game.height})`,
           deepLink: '/(tabs)/community',
-          dedupeKey: `${entityKey}:${nextHash}`,
+          dedupeKey: buildChallengeDedupeKey(ch.id),
         },
       });
     }
@@ -100,7 +140,7 @@ export function diffOgsOverviewForNotifications(
             title: i18n.t('game.gameOver'),
             body: `${opponentName} — ${game.outcome ?? ''}`.trim(),
             deepLink: `/game/ogs-${game.id}`,
-            dedupeKey: `${entityKey}:${nextHash}`,
+            dedupeKey: buildGameEndedDedupeKey(game.id),
           },
         });
       }
@@ -115,7 +155,7 @@ export function diffOgsOverviewForNotifications(
             title: i18n.t('play.yourTurn'),
             body: `${opponentName} (${game.width}×${game.height})`,
             deepLink: `/game/ogs-${game.id}`,
-            dedupeKey: `${entityKey}:${nextHash}`,
+            dedupeKey: buildYourTurnDedupeKey(game.id, nextHash),
           },
         });
       }
@@ -161,11 +201,30 @@ class LocalNotificationTransport implements NotificationTransport {
     return requested.status === 'granted';
   }
 
-  async deliver(payload: LocalNotificationPayload): Promise<void> {
+  async deliver(payload: LocalNotificationPayload): Promise<boolean> {
     const prefs = useSettingsStore.getState().notifications;
-    if (payload.category === 'challenge' && !prefs.challenges) return;
-    if (payload.category === 'your_turn' && !prefs.turns) return;
-    if (payload.category === 'game_result' && !prefs.results) return;
+    if (payload.category === 'challenge' && !prefs.challenges) return false;
+    if (payload.category === 'your_turn' && !prefs.turns) return false;
+    if (payload.category === 'game_result' && !prefs.results) return false;
+
+    const persistKey = `delivered:${payload.dedupeKey}`;
+
+    // 1. Synchronous in-memory lock against concurrent duplicate emits
+    if (deliveredMemoryKeys.has(persistKey)) {
+      return false;
+    }
+    deliveredMemoryKeys.add(persistKey);
+
+    // 2. Persistent SQLite check across app restarts / reconnects / background polls
+    try {
+      const alreadyDelivered = await getNotificationSnapshot(persistKey);
+      if (alreadyDelivered) {
+        return false;
+      }
+      await upsertNotificationSnapshot(persistKey, '1');
+    } catch {
+      // Proceed even if storage is unavailable in degraded state; memory lock still protects session
+    }
 
     await Notifications.scheduleNotificationAsync({
       content: {
@@ -173,8 +232,9 @@ class LocalNotificationTransport implements NotificationTransport {
         body: payload.body,
         data: { deepLink: payload.deepLink, category: payload.category },
       },
-      trigger: null, // deliver immediately
+      trigger: null,
     });
+    return true;
   }
 
   async registerBackgroundSync(): Promise<void> {
@@ -182,7 +242,6 @@ class LocalNotificationTransport implements NotificationTransport {
       OGS_BACKGROUND_SYNC_TASK,
     );
     if (!alreadyRegistered) {
-      // minimumInterval is measured in MINUTES in expo-background-task (OS minimum = 15)
       await BackgroundTask.registerTaskAsync(OGS_BACKGROUND_SYNC_TASK, {
         minimumInterval: 15,
       });
@@ -221,14 +280,15 @@ export async function runBackgroundOgsNotificationPoll(
   }
 
   const alerts = diffOgsOverviewForNotifications(overview, currentPlayerId, prevMap);
+  let deliveredCount = 0;
   for (const alert of alerts) {
-    await notificationTransport.deliver(alert.notification);
+    const sent = await notificationTransport.deliver(alert.notification);
+    if (sent) deliveredCount += 1;
     await upsertNotificationSnapshot(alert.entityKey, alert.nextHash);
   }
-  return alerts.length;
+  return deliveredCount;
 }
 
-// Register background task definition at module load (required by expo-task-manager)
 TaskManager.defineTask(OGS_BACKGROUND_SYNC_TASK, async () => {
   try {
     const tokens = await loadTokens();
@@ -249,43 +309,96 @@ TaskManager.defineTask(OGS_BACKGROUND_SYNC_TASK, async () => {
 });
 
 /**
- * Foreground real-time notification listener wired to OGS Socket.IO.
+ * Foreground real-time notification listener wired to OGS WebSocket.
+ * - Suppresses alerts for the exact game currently open on screen
+ * - Uses stable persistent dedupe keys (not Date.now()) so OGS notification replays
+ *   on reconnect or app restart NEVER repeat the same alert
+ * - Automatically acknowledges dismissed/ended OGS notifications on the server when id is present
  */
 export function attachForegroundNotificationBridge(): () => void {
   const onNotification = (payload: Record<string, unknown>) => {
     const type = typeof payload.type === 'string' ? payload.type : '';
-    const gameId = typeof payload.game_id === 'number' ? payload.game_id : undefined;
+    const gameId =
+      typeof payload.game_id === 'number'
+        ? payload.game_id
+        : typeof payload.game_id === 'string' && /^\d+$/.test(payload.game_id)
+          ? Number(payload.game_id)
+          : undefined;
+    const serverNotifId =
+      typeof payload.id === 'string' && payload.id.length > 0
+        ? payload.id
+        : undefined;
+    const isGameEndedType =
+      type === 'gameEnded' ||
+      type === 'gameOver' ||
+      type === 'gameCanceled' ||
+      type === 'gameCancelled';
 
     // Suppress notifications for the exact game currently open on screen
     const activeId = useActiveGameStore.getState().currentGameId;
     if (gameId !== undefined && activeId === `ogs-${gameId}`) {
+      // Mark as seen persistently so it never re-fires later on restart either
+      if (isGameEndedType) {
+        markGameEndedNotificationHandled(gameId);
+        if (serverNotifId) {
+          try {
+            ogsSocketClient.sendGameCommand('notification/delete', {
+              notification_id: serverNotifId,
+            });
+          } catch {
+            // ignore if disconnected
+          }
+        }
+      }
       return;
     }
 
     if (type === 'challenge' || type === 'gameOffer') {
+      const challengeId =
+        typeof payload.challenge_id === 'number'
+          ? payload.challenge_id
+          : (serverNotifId ?? String(payload.name ?? 'unknown'));
       void notificationTransport.deliver({
         category: 'challenge',
         title: i18n.t('profile.notifChallenges'),
         body: String(payload.name ?? payload.user ?? ''),
         deepLink: '/(tabs)/community',
-        dedupeKey: `fg-challenge-${Date.now()}`,
+        dedupeKey: buildChallengeDedupeKey(challengeId),
       });
     } else if (type === 'yourMove' && gameId) {
+      const turnToken =
+        serverNotifId ??
+        (typeof payload.move_number === 'number'
+          ? payload.move_number
+          : String(payload.time ?? 'turn'));
       void notificationTransport.deliver({
         category: 'your_turn',
         title: i18n.t('play.yourTurn'),
         body: String(payload.name ?? `#${gameId}`),
         deepLink: `/game/ogs-${gameId}`,
-        dedupeKey: `fg-turn-${gameId}-${Date.now()}`,
+        dedupeKey: buildYourTurnDedupeKey(gameId, turnToken),
       });
-    } else if ((type === 'gameEnded' || type === 'gameOver') && gameId) {
-      void notificationTransport.deliver({
-        category: 'game_result',
-        title: i18n.t('game.gameOver'),
-        body: String(payload.outcome ?? ''),
-        deepLink: `/game/ogs-${gameId}`,
-        dedupeKey: `fg-end-${gameId}`,
-      });
+    } else if (isGameEndedType && gameId) {
+      void notificationTransport
+        .deliver({
+          category: 'game_result',
+          title: i18n.t('game.gameOver'),
+          body: String(payload.outcome ?? payload.name ?? ''),
+          deepLink: `/game/ogs-${gameId}`,
+          dedupeKey: buildGameEndedDedupeKey(gameId),
+        })
+        .then(() => {
+          // Acknowledge ended-game notification on OGS so it stops replaying on next connect
+          if (serverNotifId) {
+            try {
+              ogsSocketClient.sendGameCommand('notification/delete', {
+                notification_id: serverNotifId,
+              });
+            } catch {
+              // ignore
+            }
+          }
+        });
     }
   };
 

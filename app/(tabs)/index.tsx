@@ -1,14 +1,14 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
 import { SurfaceCard } from '@/components/ui/SurfaceCard';
 import { StatusBanner } from '@/components/ui/StatusBanner';
+import { HistoryGameCard } from '@/components/ui/HistoryGameCard';
 import {
   BotAiIcon,
   ChevronRightIcon,
-  HistorySgfIcon,
   LocalPassPlayIcon,
   P2pQrIcon,
   PlayOnlineIcon,
@@ -16,7 +16,8 @@ import {
 import { useAuthStore } from '@/stores/authStore';
 import { useSocketStore } from '@/stores/socketStore';
 import { useActiveGameStore } from '@/stores/activeGameStore';
-import { useOgsOverview } from '@/services/api/ogsHooks';
+import { useOgsGameHistory, useOgsOverview } from '@/services/api/ogsHooks';
+import { mergeHistoryGames } from '@/features/play/historyPresentation';
 import { listStoredGames, type StoredLocalGame } from '@/services/storage/sqlite';
 
 interface ModeActionTileProps {
@@ -92,11 +93,28 @@ export default function PlayHomeScreen() {
   const sessions = useActiveGameStore((s) => s.sessions);
 
   const { data: ogsOverview } = useOgsOverview();
+  const { data: ogsHistory, refetch: refetchOgsHistory } = useOgsGameHistory();
   const [storedHistory, setStoredHistory] = useState<StoredLocalGame[]>([]);
 
-  useEffect(() => {
-    void listStoredGames('finished').then(setStoredHistory);
-  }, [sessions]);
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      void listStoredGames('finished').then((rows) => {
+        if (active) setStoredHistory(rows);
+      });
+      if (authStatus === 'authenticated') {
+        void refetchOgsHistory();
+      }
+      return () => {
+        active = false;
+      };
+    }, [authStatus, refetchOgsHistory]),
+  );
+
+  const historyItems = useMemo(
+    () => mergeHistoryGames(ogsHistory ?? [], storedHistory, user),
+    [ogsHistory, storedHistory, user],
+  );
 
   const localActive = Object.values(sessions).filter(
     (s) => s.snapshot.phase !== 'finished',
@@ -259,30 +277,16 @@ export default function PlayHomeScreen() {
         )}
       </View>
 
-      {storedHistory.length > 0 ? (
+      {historyItems.length > 0 ? (
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>{t('play.historyTitle')}</Text>
           <View style={styles.list}>
-            {storedHistory.slice(0, 5).map((g) => (
-              <SurfaceCard
-                key={g.id}
-                onPress={() => router.push(`/game/review/${g.id}`)}
-              >
-                <View style={styles.rowBetween}>
-                  <View style={styles.historyLeft}>
-                    <HistorySgfIcon size={18} color={theme.colors.textSecondary} />
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.cardTitle} numberOfLines={1}>
-                        {g.blackName} vs {g.whiteName}
-                      </Text>
-                      <Text style={styles.cardSub}>
-                        {g.width}×{g.height} · {g.outcome ?? g.phase}
-                      </Text>
-                    </View>
-                  </View>
-                  <ChevronRightIcon size={18} color={theme.colors.textMuted} />
-                </View>
-              </SurfaceCard>
+            {historyItems.slice(0, 8).map((item) => (
+              <HistoryGameCard
+                key={item.id}
+                game={item}
+                onPress={() => router.push(`/game/review/${item.routeId}`)}
+              />
             ))}
           </View>
         </View>
@@ -403,12 +407,6 @@ const styles = StyleSheet.create((theme) => ({
     justifyContent: 'space-between',
     alignItems: 'center',
     gap: theme.spacing.xs,
-  },
-  historyLeft: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing.sm,
   },
   cardTitle: {
     fontSize: theme.typography.size.md,

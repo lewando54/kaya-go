@@ -302,6 +302,9 @@ export default function ActiveGameScreen() {
               void queryClient.invalidateQueries({
                 queryKey: ogsQueryKeys.overview,
               });
+              void queryClient.invalidateQueries({
+                queryKey: ['ogs', 'history'],
+              });
             } catch (e) {
               setServerError(
                 e instanceof Error ? e.message : t('errors.networkOffline'),

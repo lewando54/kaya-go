@@ -24,6 +24,10 @@ export interface OgsActiveGameItem {
   komi: number;
   phase: 'play' | 'stone removal' | 'finished';
   outcome?: string;
+  black_lost?: boolean;
+  white_lost?: boolean;
+  annulled?: boolean;
+  ended?: string | null;
   rengo?: boolean;
   players: {
     black: OgsPlayerSummary;

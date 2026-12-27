@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
 import { SurfaceCard } from '@/components/ui/SurfaceCard';
@@ -57,10 +57,20 @@ export default function LearnScreen() {
     progress: string;
   } | null>(null);
 
-  useEffect(() => {
-    void getCompletedCourseLessons().then(setCompletedLessons);
-    void listPendingPuzzleSync().then((rows) => setPendingSyncCount(rows.length));
-  }, []);
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      void getCompletedCourseLessons().then((rows) => {
+        if (active) setCompletedLessons(rows);
+      });
+      void listPendingPuzzleSync().then((rows) => {
+        if (active) setPendingSyncCount(rows.length);
+      });
+      return () => {
+        active = false;
+      };
+    }, []),
+  );
 
   const handleDownloadOffline = async (
     id: number,
@@ -139,6 +149,16 @@ export default function LearnScreen() {
                   pressed && styles.lessonCardPressed,
                 ]}
               >
+                {/* Clean, symmetrical mini Go diagram softly placed in background — zero text squeeze */}
+                <View pointerEvents="none" style={styles.lessonBgDiagram}>
+                  <LessonMiniDiagram
+                    lessonId={lesson.id}
+                    color={accent}
+                    gridColor={accent}
+                    size={54}
+                  />
+                </View>
+
                 {/* Colored numbered circle badge */}
                 <View
                   style={[
@@ -151,7 +171,7 @@ export default function LearnScreen() {
                   </Text>
                 </View>
 
-                {/* Title & concise summary — no redundant "Start" badge */}
+                {/* Full-width title & concise summary */}
                 <View style={styles.lessonBody}>
                   <Text style={styles.cardTitle}>{rawTitle}</Text>
                   <Text style={styles.cardSub} numberOfLines={2}>
@@ -168,15 +188,6 @@ export default function LearnScreen() {
                   ) : null}
                 </View>
 
-                {/* Crisp, centered mini Go diagram + trailing chevron */}
-                <View style={styles.diagramBox}>
-                  <LessonMiniDiagram
-                    lessonId={lesson.id}
-                    color={accent}
-                    gridColor={theme.colors.borderStrong}
-                    size={42}
-                  />
-                </View>
                 <ChevronRightIcon size={18} color={theme.colors.textMuted} />
               </Pressable>
             );
@@ -334,6 +345,13 @@ const styles = StyleSheet.create((theme) => ({
     borderWidth: 1,
     borderRadius: theme.radius.md,
     padding: theme.spacing.sm,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  lessonBgDiagram: {
+    position: 'absolute',
+    right: 26,
+    opacity: 0.14,
   },
   lessonCardPressed: {
     backgroundColor: theme.colors.surfaceSecondary,
@@ -359,16 +377,6 @@ const styles = StyleSheet.create((theme) => ({
   donePillRow: {
     flexDirection: 'row',
     marginTop: 4,
-  },
-  diagramBox: {
-    width: 46,
-    height: 46,
-    borderRadius: theme.radius.sm,
-    backgroundColor: theme.colors.background,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   starterTsumegoCard: {
     flexDirection: 'row',

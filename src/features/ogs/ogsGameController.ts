@@ -14,6 +14,7 @@ import {
   type OgsRawClockPayload,
 } from '@/domain/clock/MonotonicClockEngine';
 import { ogsSocketClient } from '@/services/ogs-socket/OgsSocketClient';
+import { markGameEndedNotificationHandled } from '@/services/notifications/NotificationTransport';
 import { useActiveGameStore } from '@/stores/activeGameStore';
 import { useAuthStore } from '@/stores/authStore';
 
@@ -174,6 +175,10 @@ export function attachOgsGameBridge(
         ogsSocketClient.getClockDriftMs(),
       );
     }
+
+    if (phase === 'finished') {
+      markGameEndedNotificationHandled(ogsGameId);
+    }
   };
 
   const handleMove = (id: number, raw: Record<string, unknown>) => {
@@ -229,6 +234,9 @@ export function attachOgsGameBridge(
     if (id !== ogsGameId) return;
     useActiveGameStore.getState().setPendingOgsMove(sessionId, false);
     useActiveGameStore.getState().applyExternalPhase(sessionId, phase);
+    if (phase === 'finished') {
+      markGameEndedNotificationHandled(ogsGameId);
+    }
   };
 
   const handleRemovedStones = (id: number, raw: Record<string, unknown>) => {
@@ -300,10 +308,12 @@ export const ogsGameCommands = {
   },
 
   resign(ogsGameId: number): void {
+    markGameEndedNotificationHandled(ogsGameId);
     ogsSocketClient.sendGameCommand('game/resign', { game_id: ogsGameId });
   },
 
   cancel(ogsGameId: number): void {
+    markGameEndedNotificationHandled(ogsGameId);
     ogsSocketClient.sendGameCommand('game/cancel', { game_id: ogsGameId });
   },
 
