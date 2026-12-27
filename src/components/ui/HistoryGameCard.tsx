@@ -4,7 +4,11 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
 import { ChevronRightIcon } from '@/components/ui/GoMotifIcons';
-import type { HistoryGameCardData } from '@/features/play/historyPresentation';
+import {
+  formatHistoryTimestamp,
+  type HistoryGameCardData,
+} from '@/features/play/historyPresentation';
+import { useSettingsStore } from '@/stores/settingsStore';
 
 export interface HistoryGameCardProps {
   game: HistoryGameCardData;
@@ -20,8 +24,10 @@ export interface HistoryGameCardProps {
 export function HistoryGameCard({ game, onPress }: HistoryGameCardProps) {
   const { t } = useTranslation();
   const { theme, rt } = useUnistyles();
+  const locale = useSettingsStore((s) => s.locale);
 
   const isDark = rt.themeName === 'dark';
+  const dateTimeText = formatHistoryTimestamp(game.updatedAt, locale);
 
   // Subtle player-color right-side gradient tint
   const gradientColor =
@@ -167,6 +173,10 @@ export function HistoryGameCard({ game, onPress }: HistoryGameCardProps) {
               {game.width}×{game.height} · {game.source.toUpperCase()}
             </Text>
           </View>
+
+          {dateTimeText ? (
+            <Text style={styles.dateText}>{dateTimeText}</Text>
+          ) : null}
         </View>
 
         <ChevronRightIcon size={18} color={theme.colors.textMuted} />
@@ -244,6 +254,11 @@ const styles = StyleSheet.create((theme) => ({
   metaText: {
     fontSize: theme.typography.size.xs,
     color: theme.colors.textSecondary,
+    fontVariant: ['tabular-nums'],
+  },
+  dateText: {
+    fontSize: 11,
+    color: theme.colors.textMuted,
     fontVariant: ['tabular-nums'],
   },
 }));

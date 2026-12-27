@@ -1,4 +1,5 @@
 import {
+  formatHistoryTimestamp,
   mapOgsHistoryGame,
   mapStoredHistoryGame,
   mergeHistoryGames,
@@ -133,5 +134,12 @@ describe('historyPresentation', () => {
     expect(merged[0]?.id).toBe('ogs-4201');
     expect(merged[0]?.verdict).toBe('win');
     expect(merged[1]?.id).toBe('local-old');
+  });
+
+  it('formats history date and time cleanly in both PL and EN locales', () => {
+    const ts = new Date(2026, 11, 27, 9, 5).getTime(); // Dec 27, 2026 09:05 local
+    expect(formatHistoryTimestamp(ts, 'pl')).toBe('27.12.2026 · 09:05');
+    expect(formatHistoryTimestamp(ts, 'en')).toBe('Dec 27, 2026 · 09:05');
+    expect(formatHistoryTimestamp(0, 'pl')).toBe('');
   });
 });

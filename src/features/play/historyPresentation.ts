@@ -146,3 +146,43 @@ export function mergeHistoryGames(
 
   return Array.from(byId.values()).sort((a, b) => b.updatedAt - a.updatedAt);
 }
+
+const EN_MONTHS = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+] as const;
+
+function pad2(n: number): string {
+  return n < 10 ? `0${n}` : String(n);
+}
+
+/**
+ * Deterministic, tabular-friendly date & time formatting for history cards.
+ * - PL: `27.12.2026 · 23:15`
+ * - EN: `Dec 27, 2026 · 23:15`
+ */
+export function formatHistoryTimestamp(
+  timestampMs: number,
+  locale: 'pl' | 'en',
+): string {
+  if (!Number.isFinite(timestampMs) || timestampMs <= 0) return '';
+  const d = new Date(timestampMs);
+  if (Number.isNaN(d.getTime())) return '';
+
+  const time = `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+  if (locale === 'pl') {
+    return `${pad2(d.getDate())}.${pad2(d.getMonth() + 1)}.${d.getFullYear()} · ${time}`;
+  }
+  const month = EN_MONTHS[d.getMonth()] ?? 'Jan';
+  return `${month} ${d.getDate()}, ${d.getFullYear()} · ${time}`;
+}

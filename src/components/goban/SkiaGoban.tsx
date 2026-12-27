@@ -328,7 +328,14 @@ export function SkiaGoban({
   }, [snapshot.height, snapshot.phase, snapshot.territoryMask, snapshot.width]);
 
   const labelAnnotations = useMemo(
-    () => annotations.filter((a) => a.kind === 'label' && Boolean(a.label)),
+    () =>
+      annotations.filter(
+        (a) =>
+          (a.kind === 'label' ||
+            a.kind === 'candidate' ||
+            a.kind === 'quality_ring') &&
+          Boolean(a.label),
+      ),
     [annotations],
   );
 
@@ -590,6 +597,28 @@ export function SkiaGoban({
                     </Group>
                   );
                 }
+                if (ann.kind === 'candidate') {
+                  const tint = ann.color ?? boardPalette.libertyMarker;
+                  return (
+                    <Group key={`ann-cand-${idx}`}>
+                      <Circle
+                        cx={cx}
+                        cy={cy}
+                        r={stoneRadius * 0.84}
+                        color={tint}
+                        opacity={0.22}
+                      />
+                      <Circle
+                        cx={cx}
+                        cy={cy}
+                        r={stoneRadius * 0.84}
+                        color={tint}
+                        style="stroke"
+                        strokeWidth={2.2}
+                      />
+                    </Group>
+                  );
+                }
                 if (ann.kind === 'forbidden') {
                   const arm = stoneRadius * 0.42;
                   return (
@@ -700,6 +729,26 @@ export function SkiaGoban({
                 );
               })}
 
+              {/* Played-move quality rings drawn cleanly on top of stones */}
+              {annotations
+                .filter((a) => a.kind === 'quality_ring')
+                .map((ann, idx) => {
+                  const cx = padding + ann.x * step;
+                  const cy = padding + ann.y * step;
+                  const tint = ann.color ?? boardPalette.libertyMarker;
+                  return (
+                    <Circle
+                      key={`ann-qring-${idx}`}
+                      cx={cx}
+                      cy={cy}
+                      r={stoneRadius * 0.94}
+                      color={tint}
+                      style="stroke"
+                      strokeWidth={2.8}
+                    />
+                  );
+                })}
+
               {/* Atari warning badges drawn crisp on top of stones */}
               {annotations
                 .filter((a) => a.kind === 'atari')
@@ -794,12 +843,71 @@ export function SkiaGoban({
               ) : null}
             </Canvas>
 
-            {/* Text label annotations overlaid cleanly over intersections */}
+            {/* Text, candidate, and corner quality badge annotations overlaid over intersections */}
             {labelAnnotations.length > 0 ? (
               <View pointerEvents="none" style={StyleSheet.absoluteFillObject}>
                 {labelAnnotations.map((ann, idx) => {
                   const cx = padding + ann.x * step;
                   const cy = padding + ann.y * step;
+                  if (ann.kind === 'candidate') {
+                    const size = Math.max(20, Math.min(28, Math.round(stoneRadius * 1.05)));
+                    const bg = ann.color ?? boardPalette.libertyMarker;
+                    return (
+                      <View
+                        key={`cand-lbl-${idx}`}
+                        style={[
+                          styles.candidateBadge,
+                          {
+                            width: size,
+                            height: size,
+                            borderRadius: size / 2,
+                            backgroundColor: bg,
+                            left: cx - size / 2,
+                            top: cy - size / 2,
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.candidateBadgeText,
+                            { fontSize: size >= 24 ? 12 : 10 },
+                          ]}
+                        >
+                          {ann.label}
+                        </Text>
+                      </View>
+                    );
+                  }
+                  if (ann.kind === 'quality_ring') {
+                    const size = Math.max(16, Math.min(22, Math.round(stoneRadius * 0.78)));
+                    const bg = ann.color ?? boardPalette.libertyMarker;
+                    const offset = stoneRadius * 0.62;
+                    return (
+                      <View
+                        key={`qring-lbl-${idx}`}
+                        style={[
+                          styles.qualityCornerBadge,
+                          {
+                            minWidth: size,
+                            height: size,
+                            borderRadius: size / 2,
+                            backgroundColor: bg,
+                            left: cx + offset - size / 2,
+                            top: cy - offset - size / 2,
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.qualityCornerText,
+                            { fontSize: size >= 20 ? 10 : 9 },
+                          ]}
+                        >
+                          {ann.label}
+                        </Text>
+                      </View>
+                    );
+                  }
                   const pillW = Math.max(24, (ann.label?.length ?? 1) * 9 + 12);
                   return (
                     <View
@@ -921,5 +1029,28 @@ const styles = StyleSheet.create((theme) => ({
     color: '#FFFFFF',
     fontSize: 11,
     fontWeight: '700',
+  },
+  candidateBadge: {
+    position: 'absolute',
+    borderWidth: 1.5,
+    borderColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  candidateBadgeText: {
+    color: '#FFFFFF',
+    fontWeight: '800',
+  },
+  qualityCornerBadge: {
+    position: 'absolute',
+    paddingHorizontal: 3,
+    borderWidth: 1.5,
+    borderColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  qualityCornerText: {
+    color: '#FFFFFF',
+    fontWeight: '800',
   },
 }));

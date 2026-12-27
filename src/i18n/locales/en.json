@@ -310,6 +310,7 @@
     "countGood": "Good",
     "countInaccuracy": "Inaccuracies",
     "countErrors": "Mistakes",
+    "countBlunder": "Blunders",
     "noteCapture": "Captured {{count}} enemy stone(s) — strong tactical play.",
     "noteEscapeAtari": "Successfully rescued your group from Atari!",
     "noteGiveAtari": "Strong pressure — put the opponent’s group into Atari.",

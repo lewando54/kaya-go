@@ -24,6 +24,12 @@ import {
 } from '@/components/ui/AdaptiveSurface';
 import { ReviewWinrateChart } from '@/components/ui/ReviewWinrateChart';
 import {
+  AlternativeReasonIcon,
+  CANDIDATE_RANK_STYLES,
+  getMoveQualityVisual,
+  MoveQualityIcon,
+} from '@/components/ui/ReviewQualityIcons';
+import {
   GoEngineAdapter,
   ogsSgfToCoord,
 } from '@/domain/go-engine/GoEngineAdapter';
@@ -90,12 +96,11 @@ function pickBestAiReview(
   return candidates[0] ?? null;
 }
 
-const ALT_LABELS = ['A', 'B', 'C'] as const;
-
 export default function GameReviewScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t } = useTranslation();
-  const { theme } = useUnistyles();
+  const { theme, rt } = useUnistyles();
+  const isDark = rt.themeName === 'dark';
   const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
   const settings = useSettingsStore();
@@ -283,55 +288,48 @@ export default function GameReviewScreen() {
   const boardAnnotations = useMemo<BoardAnnotation[]>(() => {
     if (!showHints || !currentMoveAnalysis || isVariation) return [];
     const list: BoardAnnotation[] = [];
+
+    // 1. Color-coded quality ring + corner icon around the played stone itself
+    if (!currentMoveAnalysis.isPass && currentMoveAnalysis.coord.x >= 0) {
+      const qVis = getMoveQualityVisual(currentMoveAnalysis.quality, isDark);
+      list.push({
+        x: currentMoveAnalysis.coord.x,
+        y: currentMoveAnalysis.coord.y,
+        kind: 'quality_ring',
+        color: qVis.color,
+        label: qVis.boardSymbol,
+      });
+    }
+
+    // 2. Color-coded candidate alternative moves directly on empty intersections (★ emerald, B indigo, C amber)
     currentMoveAnalysis.alternatives.forEach((alt, idx) => {
-      const lbl = ALT_LABELS[idx];
-      if (!lbl) return;
-      if (
-        idx === 0 &&
-        (currentMoveAnalysis.quality === 'blunder' ||
-          currentMoveAnalysis.quality === 'mistake' ||
-          currentMoveAnalysis.quality === 'inaccuracy')
-      ) {
-        list.push({ x: alt.coord.x, y: alt.coord.y, kind: 'eye' });
-      }
-      list.push({ x: alt.coord.x, y: alt.coord.y, kind: 'label', label: lbl });
+      const rankSpec = CANDIDATE_RANK_STYLES[idx];
+      if (!rankSpec) return;
+      list.push({
+        x: alt.coord.x,
+        y: alt.coord.y,
+        kind: 'candidate',
+        color: rankSpec.color,
+        label: rankSpec.boardSymbol,
+      });
     });
     return list;
-  }, [currentMoveAnalysis, isVariation, showHints]);
+  }, [currentMoveAnalysis, isDark, isVariation, showHints]);
 
   const qualityStyle = (quality: MoveQuality) => {
-    switch (quality) {
-      case 'excellent':
-        return {
-          label: t('review.qualityExcellent'),
-          bg: theme.colors.successMuted,
-          fg: theme.colors.success,
-        };
-      case 'good':
-        return {
-          label: t('review.qualityGood'),
-          bg: theme.colors.surfaceContainerHigh,
-          fg: theme.colors.textPrimary,
-        };
-      case 'inaccuracy':
-        return {
-          label: t('review.qualityInaccuracy'),
-          bg: theme.colors.warningMuted,
-          fg: theme.colors.warning,
-        };
-      case 'mistake':
-        return {
-          label: t('review.qualityMistake'),
-          bg: theme.colors.accentMuted,
-          fg: theme.colors.accent,
-        };
-      case 'blunder':
-        return {
-          label: t('review.qualityBlunder'),
-          bg: theme.colors.dangerMuted,
-          fg: theme.colors.danger,
-        };
-    }
+    const vis = getMoveQualityVisual(quality, isDark);
+    const labelMap: Record<MoveQuality, string> = {
+      excellent: t('review.qualityExcellent'),
+      good: t('review.qualityGood'),
+      inaccuracy: t('review.qualityInaccuracy'),
+      mistake: t('review.qualityMistake'),
+      blunder: t('review.qualityBlunder'),
+    };
+    return {
+      label: labelMap[quality],
+      bg: vis.tintBg,
+      fg: vis.color,
+    };
   };
 
   const formatScoreLead = (lead: number): string => {
@@ -448,6 +446,11 @@ export default function GameReviewScreen() {
                     const q = qualityStyle(currentMoveAnalysis.quality);
                     return (
                       <View style={[styles.pill, { backgroundColor: q.bg }]}>
+                        <MoveQualityIcon
+                          quality={currentMoveAnalysis.quality}
+                          color={q.fg}
+                          size={13}
+                        />
                         <Text style={[styles.pillText, { color: q.fg }]}>
                           {q.label}
                         </Text>
@@ -484,41 +487,63 @@ export default function GameReviewScreen() {
                       {t('review.alternativesTitle')}
                     </Text>
                     <View style={styles.altList}>
-                      {currentMoveAnalysis.alternatives.map((alt, idx) => (
-                        <Pressable
-                          key={`${alt.pretty}-${idx}`}
-                          accessibilityRole="button"
-                          onPress={() => exploreAlternative(alt)}
-                          android_ripple={
-                            Platform.OS === 'android'
-                              ? { color: theme.colors.ripple, borderless: false }
-                              : undefined
-                          }
-                          style={({ pressed }) => [
-                            styles.altChip,
-                            pressed &&
-                              Platform.OS !== 'android' &&
-                              styles.altChipPressed,
-                          ]}
-                        >
-                          <View style={styles.altBadge}>
-                            <Text style={styles.altBadgeText}>
-                              {ALT_LABELS[idx]}
-                            </Text>
-                          </View>
-                          <View style={{ flex: 1 }}>
-                            <Text style={styles.altCoord}>{alt.pretty}</Text>
-                            <Text style={styles.altReason} numberOfLines={1}>
-                              {t(alt.reasonKey)}
-                            </Text>
-                          </View>
-                          {alt.gainPoints && alt.gainPoints >= 0.5 ? (
-                            <Text style={styles.altGain}>
-                              +{alt.gainPoints.toFixed(1)}
-                            </Text>
-                          ) : null}
-                        </Pressable>
-                      ))}
+                      {currentMoveAnalysis.alternatives.map((alt, idx) => {
+                        const rankSpec =
+                          CANDIDATE_RANK_STYLES[idx] ?? CANDIDATE_RANK_STYLES[2]!;
+                        return (
+                          <Pressable
+                            key={`${alt.pretty}-${idx}`}
+                            accessibilityRole="button"
+                            onPress={() => exploreAlternative(alt)}
+                            android_ripple={
+                              Platform.OS === 'android'
+                                ? { color: theme.colors.ripple, borderless: false }
+                                : undefined
+                            }
+                            style={({ pressed }) => [
+                              styles.altChip,
+                              { borderLeftColor: rankSpec.color },
+                              pressed &&
+                                Platform.OS !== 'android' &&
+                                styles.altChipPressed,
+                            ]}
+                          >
+                            <View
+                              style={[
+                                styles.altBadge,
+                                { backgroundColor: rankSpec.color },
+                              ]}
+                            >
+                              <Text style={styles.altBadgeText}>
+                                {rankSpec.boardSymbol}
+                              </Text>
+                            </View>
+                            <View style={{ flex: 1, gap: 2 }}>
+                              <View style={styles.altTopLine}>
+                                <Text style={styles.altCoord}>{alt.pretty}</Text>
+                                <AlternativeReasonIcon
+                                  reasonKey={alt.reasonKey}
+                                  color={rankSpec.color}
+                                  size={14}
+                                />
+                              </View>
+                              <Text style={styles.altReason} numberOfLines={1}>
+                                {t(alt.reasonKey)}
+                              </Text>
+                            </View>
+                            {alt.gainPoints && alt.gainPoints >= 0.5 ? (
+                              <Text
+                                style={[
+                                  styles.altGain,
+                                  { color: rankSpec.color },
+                                ]}
+                              >
+                                +{alt.gainPoints.toFixed(1)}
+                              </Text>
+                            ) : null}
+                          </Pressable>
+                        );
+                      })}
                     </View>
                   </View>
                 ) : null}
@@ -600,6 +625,11 @@ export default function GameReviewScreen() {
                           <View
                             style={[styles.pill, { backgroundColor: q.bg }]}
                           >
+                            <MoveQualityIcon
+                              quality={m.quality}
+                              color={q.fg}
+                              size={12}
+                            />
                             <Text style={[styles.pillText, { color: q.fg }]}>
                               {q.label}
                             </Text>
@@ -616,38 +646,138 @@ export default function GameReviewScreen() {
             </SurfaceCard>
           ) : null}
 
-          {/* Per-Player Accuracy Summary */}
+          {/* Per-Player Visual Accuracy & Quality Breakdown */}
           {analysis && analysis.moves.length > 0 ? (
             <SurfaceCard style={styles.card}>
               <Text style={styles.subHeader}>{t('review.summaryTitle')}</Text>
-              <View style={styles.summaryGrid}>
+              <View style={styles.summaryStack}>
                 {(['black', 'white'] as const).map((side) => {
                   const s = analysis.summary[side];
                   const name = side === 'black' ? players.black : players.white;
+                  const sideTotal =
+                    s.excellent +
+                    s.good +
+                    s.inaccuracy +
+                    s.mistake +
+                    s.blunder;
+
+                  const buckets: Array<{
+                    quality: MoveQuality;
+                    label: string;
+                    count: number;
+                  }> = [
+                    {
+                      quality: 'excellent',
+                      label: t('review.countExcellent'),
+                      count: s.excellent,
+                    },
+                    {
+                      quality: 'good',
+                      label: t('review.countGood'),
+                      count: s.good,
+                    },
+                    {
+                      quality: 'inaccuracy',
+                      label: t('review.countInaccuracy'),
+                      count: s.inaccuracy,
+                    },
+                    {
+                      quality: 'mistake',
+                      label: t('review.countErrors'),
+                      count: s.mistake,
+                    },
+                    {
+                      quality: 'blunder',
+                      label: t('review.countBlunder'),
+                      count: s.blunder,
+                    },
+                  ];
+
                   return (
-                    <View key={side} style={styles.summaryCol}>
-                      <View style={styles.moveTitleGroup}>
-                        <View
-                          style={[
-                            styles.stoneDot,
-                            side === 'black' ? styles.blackDot : styles.whiteDot,
-                          ]}
-                        />
-                        <Text style={styles.summaryName} numberOfLines={1}>
-                          {name}
-                        </Text>
+                    <View key={side} style={styles.summaryPlayerBox}>
+                      <View style={styles.rowBetween}>
+                        <View style={styles.moveTitleGroup}>
+                          <View
+                            style={[
+                              styles.stoneDot,
+                              side === 'black' ? styles.blackDot : styles.whiteDot,
+                            ]}
+                          />
+                          <Text style={styles.summaryName} numberOfLines={1}>
+                            {name}
+                          </Text>
+                        </View>
+                        <View style={styles.accuracyPill}>
+                          <Text style={styles.accuracyVal}>
+                            {t('review.accuracyLabel', {
+                              pct: s.accuracyPercent,
+                            })}
+                          </Text>
+                        </View>
                       </View>
-                      <Text style={styles.accuracyVal}>
-                        {t('review.accuracyLabel', { pct: s.accuracyPercent })}
-                      </Text>
-                      <Text style={styles.summaryDetail}>
-                        {t('review.countExcellent')}: {s.excellent} ·{' '}
-                        {t('review.countGood')}: {s.good}
-                      </Text>
-                      <Text style={styles.summaryDetail}>
-                        {t('review.countInaccuracy')}: {s.inaccuracy} ·{' '}
-                        {t('review.countErrors')}: {s.mistake + s.blunder}
-                      </Text>
+
+                      {/* Proportional 5-color move quality bar */}
+                      {sideTotal > 0 ? (
+                        <View style={styles.qualityBarTrack}>
+                          {buckets.map((b) => {
+                            if (b.count === 0) return null;
+                            const vis = getMoveQualityVisual(b.quality, isDark);
+                            return (
+                              <View
+                                key={b.quality}
+                                style={[
+                                  styles.qualityBarSegment,
+                                  {
+                                    flex: b.count,
+                                    backgroundColor: vis.color,
+                                  },
+                                ]}
+                              />
+                            );
+                          })}
+                        </View>
+                      ) : null}
+
+                      {/* Color-coded icon badges for every move quality tier */}
+                      <View style={styles.qualityChipGrid}>
+                        {buckets.map((b) => {
+                          const vis = getMoveQualityVisual(b.quality, isDark);
+                          return (
+                            <View
+                              key={b.quality}
+                              style={[
+                                styles.qualityStatChip,
+                                {
+                                  backgroundColor: vis.tintBg,
+                                  opacity: b.count === 0 ? 0.55 : 1,
+                                },
+                              ]}
+                            >
+                              <MoveQualityIcon
+                                quality={b.quality}
+                                color={vis.color}
+                                size={13}
+                              />
+                              <Text
+                                style={[
+                                  styles.qualityStatLabel,
+                                  { color: vis.color },
+                                ]}
+                              >
+                                {b.label}
+                              </Text>
+                              <Text
+                                style={[
+                                  styles.qualityStatCount,
+                                  { color: vis.color },
+                                ]}
+                              >
+                                {b.count}
+                              </Text>
+                            </View>
+                          );
+                        })}
+                      </View>
                     </View>
                   );
                 })}
@@ -814,6 +944,9 @@ const styles = StyleSheet.create((theme) => ({
     color: theme.colors.textMuted,
   },
   pill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
     paddingHorizontal: 9,
     paddingVertical: 3,
     borderRadius: theme.radius.pill,
@@ -862,6 +995,7 @@ const styles = StyleSheet.create((theme) => ({
     borderCurve: 'continuous',
     paddingHorizontal: theme.spacing.sm,
     paddingVertical: theme.spacing.xs,
+    borderLeftWidth: 3,
     borderWidth: Platform.OS === 'android' ? 0 : 1,
     borderColor: theme.colors.border,
     overflow: 'hidden',
@@ -870,17 +1004,22 @@ const styles = StyleSheet.create((theme) => ({
     backgroundColor: theme.colors.surfaceContainerHigh,
   },
   altBadge: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
     backgroundColor: theme.colors.accent,
     alignItems: 'center',
     justifyContent: 'center',
   },
   altBadgeText: {
     color: theme.colors.onAccent,
-    fontSize: 11,
-    fontWeight: '700',
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  altTopLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
   },
   altCoord: {
     fontSize: theme.typography.size.sm,
@@ -931,16 +1070,15 @@ const styles = StyleSheet.create((theme) => ({
     alignItems: 'center',
     gap: theme.spacing.xs,
   },
-  summaryGrid: {
-    flexDirection: 'row',
+  summaryStack: {
     gap: theme.spacing.sm,
   },
-  summaryCol: {
-    flex: 1,
+  summaryPlayerBox: {
     backgroundColor: theme.colors.surfaceContainerLow,
-    borderRadius: theme.radius.sm,
+    borderRadius: theme.radius.md,
+    borderCurve: 'continuous',
     padding: theme.spacing.sm,
-    gap: 3,
+    gap: theme.spacing.xs,
   },
   summaryName: {
     fontSize: theme.typography.size.sm,
@@ -948,15 +1086,50 @@ const styles = StyleSheet.create((theme) => ({
     color: theme.colors.textPrimary,
     flexShrink: 1,
   },
+  accuracyPill: {
+    backgroundColor: theme.colors.accentMuted,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+    borderRadius: theme.radius.pill,
+  },
   accuracyVal: {
-    fontSize: theme.typography.size.sm,
+    fontSize: theme.typography.size.xs,
     fontWeight: '700',
     color: theme.colors.accent,
     fontVariant: ['tabular-nums'],
   },
-  summaryDetail: {
+  qualityBarTrack: {
+    height: 9,
+    borderRadius: theme.radius.pill,
+    overflow: 'hidden',
+    flexDirection: 'row',
+    backgroundColor: theme.colors.surfaceContainerHigh,
+    gap: 2,
+  },
+  qualityBarSegment: {
+    height: '100%',
+  },
+  qualityChipGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginTop: 2,
+  },
+  qualityStatChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: theme.radius.pill,
+  },
+  qualityStatLabel: {
     fontSize: 11,
-    color: theme.colors.textSecondary,
+    fontWeight: '600',
+  },
+  qualityStatCount: {
+    fontSize: 11,
+    fontWeight: '800',
     fontVariant: ['tabular-nums'],
   },
   dockOuter: {

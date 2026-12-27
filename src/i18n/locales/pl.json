@@ -310,6 +310,7 @@
     "countGood": "Dobre",
     "countInaccuracy": "Niedokładne",
     "countErrors": "Błędy",
+    "countBlunder": "Poważne błędy",
     "noteCapture": "Zbito {{count}} kam. przeciwnika — mocny ruch taktyczny.",
     "noteEscapeAtari": "Udana ucieczka grupy z Atari!",
     "noteGiveAtari": "Skuteczny nacisk — grupa przeciwnika wpadła w Atari.",

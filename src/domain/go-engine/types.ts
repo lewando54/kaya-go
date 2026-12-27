@@ -45,6 +45,8 @@ export type BoardAnnotationKind =
   | 'eye'
   | 'territory_black'
   | 'territory_white'
+  | 'candidate'
+  | 'quality_ring'
   | 'label';
 
 export interface BoardAnnotation {
@@ -52,6 +54,8 @@ export interface BoardAnnotation {
   y: number;
   kind: BoardAnnotationKind;
   label?: string;
+  /** Optional accent color for candidate moves & quality rings */
+  color?: string;
 }
 
 export interface BoardConnection {
