@@ -1,7 +1,7 @@
 appId: com.kaya.go.staging
 ---
 - launchApp
-- tapOn: "Nauka"
+- tapOn: "Learn"
 - assertVisible:
     id: learn-screen
 - tapOn:
