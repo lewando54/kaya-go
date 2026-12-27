@@ -72,6 +72,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
         'expo-notifications',
         {
           color: '#B83B2A',
+          enableRemoteNotifications: false,
         },
       ],
       'expo-background-task',
